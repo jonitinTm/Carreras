@@ -9,7 +9,7 @@
 // so a POSITIVE Y gravity makes bodies fall down on screen. That is why the world receives -GRAVITY_Y.
 // TODO 2: No gravity to the bottom of the screen
 #define GRAVITY_X 0.0f
-#define GRAVITY_Y -7.0f
+#define GRAVITY_Y 0.0f
 
 // Top view: gravity points into the screen. Box2D never sees it.
 // We only need it for the normal force: N = m * g

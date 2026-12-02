@@ -42,5 +42,11 @@ public:
 
 	// Sensor at the bottom of the screen
 	PhysBody* sensor;
+
+	//Vamos a crear un nuevo objeto que seran las paredes
+	PhysBody* walls = NULL;
+
+
+
 	std::vector<PhysBody*> bodies_to_destroy;
 };

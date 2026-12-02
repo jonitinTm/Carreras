@@ -84,6 +84,134 @@ private:
 	Texture2D texture;
 };
 
+
+
+
+//NUEVO Creacion de la clase de Car
+class Car : public PhysicEntity
+{
+
+public:
+
+	Car(ModulePhysics* physics, int _x, int _y) :PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
+	{
+	}
+
+
+	void Update() override
+	{
+
+		// NUEVO Vamos a hacer que al chocar pierda velocidad
+		//cojemos la velocidad al chocar
+		float real_speed = body->body->GetLinearVelocity().Length();
+		if (speed > real_speed) speed = real_speed;
+
+
+
+
+
+	//Logica de nuetro cochau (movimiento)
+		if (IsKeyDown(KEY_UP)) speed += 0.2f;
+		if (IsKeyDown(KEY_DOWN)) speed -= 0.3f;
+		else speed *= 0.98f;
+
+
+
+		//NUEVO creamos el turbo
+
+		float top = max_speed;
+		if (IsKeyDown(KEY_SPACE)) top = max_speed * 1.6f;
+
+
+		//Para no tener velocidades insanas las cpamos
+		if (speed > top) speed = top;
+		//Para no entorpecer el trafico UwU yendo muy rapido en reversa
+		if (speed < -2.0f) speed = -2.0f;
+
+
+
+		//Nuestro giro
+
+		float turn = 0.0f;
+		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -3.0f;
+		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 3.0f;
+		//Obviamente no le daremos velocidad lineal, sino que la angula
+		body->body->SetAngularVelocity(turn * speed / max_speed);
+		//Se divide entre max_speed para que parado no se mueva
+
+
+
+
+		//Realismo para mirar y moverse hacia nuestro morro
+		//Creamos un vector que siempre mira hacia delante alante 
+		b2Vec2 Espana = body->body->GetWorldVector(b2Vec2(0.0f, -1.0f));
+		//nos movemos en ese espacio del vector, Dentro de su subEspacio (Dios, el poder de las mates)
+		body->body->SetLinearVelocity(speed * Espana);
+
+
+
+
+
+
+
+		//Queremos que nos dibuje nustro coche
+
+		int x, y;
+
+
+		//RAD2DEG convertir angulos a radianes
+		body->GetPosition(x, y);
+
+		//Vamos a coger su angulo, para poder usarlo 
+
+		float angle = body->GetRotation() * RAD2DEG;
+
+
+
+
+		//Ahora si a dibujar
+
+		Rectangle rect = { (float)x, (float)y, 20.0f, 40.0f };
+		Vector2 origin = { 10.0f, 20.0f };
+
+		DrawRectanglePro(rect, origin, angle, GREEN);
+
+
+
+
+		//Dibujar el morro
+
+		Rectangle glass = { x + Espana.x * 8.0f, y + Espana.y * 8.0f, 16.0f, 8.0f };
+		Vector2 glass_origin = { 8.0f, 4.0f };
+		DrawRectanglePro(glass, glass_origin, angle, SKYBLUE);
+
+
+	}
+
+
+private:
+	//Vamos a darle los atributos que haran que nuestro yao mcquennnnnn se mueva, dale gassssss!!!!!!!!!!!!!!!!!!
+
+
+	float speed = 0.0f; //+ hacia delante y - hacia atras UOOOO
+	float max_speed = 7.0f; //m/s
+
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 class Chain : public PhysicEntity
 {
 public:
@@ -175,6 +303,16 @@ private:
 	Texture2D texture;
 };
 
+
+
+
+
+
+
+
+
+
+
 ModuleGame::ModuleGame(Application* app, bool start_enabled) : Module(app, start_enabled)
 {
 	ray_on = false;
@@ -188,6 +326,15 @@ ModuleGame::~ModuleGame()
 // Load assets
 bool ModuleGame::Start()
 {
+	// NUEVO Creamos las paredes
+	const int border[8] = {
+		10,10,
+		10, SCREEN_HEIGHT - 10,
+		SCREEN_WIDTH - 10, SCREEN_HEIGHT - 10,
+		SCREEN_WIDTH - 10, 10
+	};
+	// NUEVO Creamos la chain y le pasamos nuestro conjunto de puntos en el espacio
+	walls = App->physics->CreateChain(0, 0, border, 8);
 	LOG("Loading Intro assets");
 	bool ret = true;
 
@@ -203,8 +350,15 @@ bool ModuleGame::Start()
 	sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
 	sensor->listener = this;
 
+
+	//NUEVO Vamos a dibujar el coche en el centro, le damos su cuerpo y cordenadas
+	//Y obvio lo añadimos a la lista de entities y ya se regula, por el codigo que tenemos en el update
+	entities.push_back(new Car(App->physics, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2));
+
 	return ret;
 }
+
+
 
 // Unload assets
 bool ModuleGame::CleanUp()
@@ -216,12 +370,19 @@ bool ModuleGame::CleanUp()
 	App->physics->DestroyBody(sensor);
 	sensor = NULL;
 
+
+	//Destruimos nuestras paredes
+	App->physics->DestroyBody(walls);
+	walls = NULL;
+
 	UnloadTexture(circle);
 	UnloadTexture(box);
 	UnloadTexture(rick);
 
 	return true;
 }
+
+
 
 // Update: draw background
 update_status ModuleGame::Update()
