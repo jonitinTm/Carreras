@@ -24,4 +24,7 @@ public:
 
 	Color background;
     Rectangle camera;
+
+	//// sera nuestra camara
+	Camera2D camera2d;
 };

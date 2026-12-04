@@ -7,6 +7,19 @@
 ModuleRender::ModuleRender(Application* app, bool start_enabled) : Module(app, start_enabled)
 {
     background = RAYWHITE;
+
+
+
+
+    //NUEVO Construimos la camara
+
+    camera2d.offset = {SCREEN_WIDTH/2.0F, SCREEN_HEIGHT / 2.0f};
+    camera2d.target = { SCREEN_WIDTH / 2.0F, SCREEN_HEIGHT / 2.0f };
+    camera2d.rotation = 0.0f;
+    camera2d.zoom = 1.0f;
+
+
+
 }
 
 // Destructor
@@ -25,6 +38,17 @@ bool ModuleRender::Init()
 // PreUpdate: clear buffer
 update_status ModuleRender::PreUpdate()
 {
+
+
+
+    //Dibujamos antes de nada las cosas y la camara
+
+    BeginDrawing();
+    ClearBackground(background);
+    BeginMode2D(camera2d);
+
+
+
 	return UPDATE_CONTINUE;
 }
 
@@ -36,7 +60,7 @@ update_status ModuleRender::Update()
     // NOTE: This function setups render batching system for
     // maximum performance, all consecutive Draw() calls are
     // not processed until EndDrawing() is called
-    BeginDrawing();
+  //  BeginDrawing();
 
 	return UPDATE_CONTINUE;
 }
@@ -44,6 +68,8 @@ update_status ModuleRender::Update()
 // PostUpdate present buffer to screen
 update_status ModuleRender::PostUpdate()
 {
+    //Lo dejamos fijos 
+    EndMode3D;
     // Draw everything in our batch!
     DrawFPS(10, 10);
 
