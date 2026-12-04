@@ -35,6 +35,9 @@ public:
 	Texture2D box;
 	Texture2D rick;
 
+	//Creamos la texturra para el mapa
+	Texture2D track;
+
 	uint32 bonus_fx;
 
 	vec2<int> ray;
