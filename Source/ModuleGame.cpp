@@ -7,6 +7,18 @@
 
 #include <algorithm>
 
+
+//Para dibujar el circuito 3 veces mas grande
+const int TRACK_SCALE = 3;
+
+
+
+
+
+
+
+
+
 // Base class for everything in the scene that has a physics body
 class PhysicEntity
 {
@@ -118,6 +130,19 @@ public:
 		else speed *= 0.98f;
 
 
+		//Logica del frno de mano
+
+		bool handbrake = IsKeyDown(KEY_LEFT_SHIFT);
+
+		//
+		if (handbrake) speed *= 0.92;
+
+
+
+
+
+
+
 
 		//NUEVO creamos el turbo
 
@@ -135,9 +160,16 @@ public:
 		//Nuestro giro
 
 		float turn = 0.0f;
-		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -3.0f;
+		float friction = 0.0f;
+
+		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -3.0f ;
 		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 3.0f;
 		//Obviamente no le daremos velocidad lineal, sino que la angula
+
+
+		if (handbrake) turn *= 1.5f;
+
+
 		body->body->SetAngularVelocity(turn * speed / max_speed);
 		//Se divide entre max_speed para que parado no se mueva
 
@@ -148,9 +180,7 @@ public:
 		//Creamos un vector que siempre mira hacia delante alante 
 		b2Vec2 Espana = body->body->GetWorldVector(b2Vec2(0.0f, -1.0f));
 		//nos movemos en ese espacio del vector, Dentro de su subEspacio (Dios, el poder de las mates)
-		body->body->SetLinearVelocity(speed * Espana);
-
-
+		body->body->SetLinearVelocity( (speed * Espana) );
 
 
 
@@ -313,6 +343,15 @@ bool ModuleGame::Start()
 
 	bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
+
+
+	//meter las textura
+
+	track = LoadTexture("Assets/circuito.png");
+	//El resto lo ponemos verde
+	App->renderer->SetBackgroundColor(Color{ 62, 119, 41, 255 });
+
+
 	// Sensor at the bottom of the screen
 	sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
 	sensor->listener = this;
@@ -342,10 +381,16 @@ bool ModuleGame::CleanUp()
 	App->physics->DestroyBody(walls);
 	walls = NULL;
 
+
+	//Eliminamos las texturas
 	UnloadTexture(circle);
 	UnloadTexture(box);
 	UnloadTexture(rick);
+<<<<<<< HEAD
 	UnloadTexture(car);
+=======
+	UnloadTexture(track);
+>>>>>>> 229431cbef61e1bf1bd68659e34c892fe528e869
 
 	return true;
 }
@@ -355,6 +400,12 @@ bool ModuleGame::CleanUp()
 // Update: draw background
 update_status ModuleGame::Update()
 {
+
+
+	//Dibujar las texturas, usamos este para poder escalarlo por 3
+	DrawTextureEx(track, Vector2{ 0.0f, 0.0f }, 0.0f, (float)TRACK_SCALE, WHITE);
+
+
 	// Destroy the bodies that touched the sensor
 	for (PhysBody* body : bodies_to_destroy)
 	{
