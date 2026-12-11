@@ -93,7 +93,9 @@ class Car : public PhysicEntity
 
 public:
 
-	Car(ModulePhysics* physics, int _x, int _y) :PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
+	Car(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
+		: PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
+		, texture(_texture)
 	{
 	}
 
@@ -171,19 +173,11 @@ public:
 
 		//Ahora si a dibujar
 
-		Rectangle rect = { (float)x, (float)y, 20.0f, 40.0f };
+		Rectangle source = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
+		Rectangle dest = { (float)x, (float)y, 20.0f, 40.0f };
 		Vector2 origin = { 10.0f, 20.0f };
 
-		DrawRectanglePro(rect, origin, angle, GREEN);
-
-
-
-
-		//Dibujar el morro
-
-		Rectangle glass = { x + Espana.x * 8.0f, y + Espana.y * 8.0f, 16.0f, 8.0f };
-		Vector2 glass_origin = { 8.0f, 4.0f };
-		DrawRectanglePro(glass, glass_origin, angle, SKYBLUE);
+		DrawTexturePro(texture, source, dest, origin, angle, WHITE);
 
 
 	}
@@ -192,7 +186,7 @@ public:
 private:
 	//Vamos a darle los atributos que haran que nuestro yao mcquennnnnn se mueva, dale gassssss!!!!!!!!!!!!!!!!!!
 
-
+	Texture2D texture;
 	float speed = 0.0f; //+ hacia delante y - hacia atras UOOOO
 	float max_speed = 7.0f; //m/s
 
@@ -212,35 +206,6 @@ private:
 
 
 
-class Chain : public PhysicEntity
-{
-public:
-	static constexpr int points[24] = {
-		-38, 80,
-		-44, -54,
-		-16, -60,
-		-16, -17,
-		19, -19,
-		19, -79,
-		61, -77,
-		57, 73,
-		17, 78,
-		20, 16,
-		-25, 13,
-		-9, 72
-	};
-
-	Chain(ModulePhysics* physics, int _x, int _y)
-		: PhysicEntity(physics->CreateChain(_x, _y, points, 24))
-	{
-
-	}
-
-	void Update() override
-	{
-		// No texture: press F1 to see it
-	}
-};
 
 class Rick : public PhysicEntity
 {
@@ -343,6 +308,8 @@ bool ModuleGame::Start()
 	circle = LoadTexture("Assets/wheel.png");
 	box = LoadTexture("Assets/crate.png");
 	rick = LoadTexture("Assets/rick_head.png");
+	car = LoadTexture("Assets/CAR.png");
+	SetTextureFilter(car, TEXTURE_FILTER_POINT);
 
 	bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
@@ -353,7 +320,7 @@ bool ModuleGame::Start()
 
 	//NUEVO Vamos a dibujar el coche en el centro, le damos su cuerpo y cordenadas
 	//Y obvio lo añadimos a la lista de entities y ya se regula, por el codigo que tenemos en el update
-	entities.push_back(new Car(App->physics, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2));
+	entities.push_back(new Car(App->physics, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, car));
 
 	return ret;
 }
@@ -378,6 +345,7 @@ bool ModuleGame::CleanUp()
 	UnloadTexture(circle);
 	UnloadTexture(box);
 	UnloadTexture(rick);
+	UnloadTexture(car);
 
 	return true;
 }
@@ -442,14 +410,14 @@ update_status ModuleGame::Update()
 		entities.push_back(new Box(App->physics, GetMouseX(), GetMouseY(), box));
 	}
 
-	if (IsKeyPressed(KEY_THREE))
-	{
-		entities.push_back(new Chain(App->physics, GetMouseX(), GetMouseY()));
-	}
-
 	if (IsKeyPressed(KEY_FOUR))
 	{
 		entities.push_back(new Rick(App->physics, GetMouseX(), GetMouseY(), rick));
+	}
+
+	if (IsKeyPressed(KEY_FIVE) && IsTextureReady(car))
+	{
+		entities.push_back(new Car(App->physics, GetMouseX(), GetMouseY(), car));
 	}
 
 	if (IsKeyPressed(KEY_BACKSPACE))
