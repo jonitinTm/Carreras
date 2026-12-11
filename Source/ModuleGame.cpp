@@ -109,79 +109,121 @@ public:
 		: PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
 		, texture(_texture)
 	{
+		body->body->SetGravityScale(0.0f);
 	}
 
 
 	void Update() override
 	{
 
-		// NUEVO Vamos a hacer que al chocar pierda velocidad
-		//cojemos la velocidad al chocar
-		float real_speed = body->body->GetLinearVelocity().Length();
-		if (speed > real_speed) speed = real_speed;
+		// NUEVO -C Vamos a hacer que al chocar pierda velocidad
+// Cogemos el cuerpo fisico del coche
+		b2Body* car_body = body->body;
+		float mass = car_body->GetMass();
 
+		//Direcciones del coche
+		b2Vec2 forward = car_body->GetWorldVector(b2Vec2(0.0f, -1.0f));
+		b2Vec2 right = car_body->GetWorldVector(b2Vec2(1.0f, 0.0f));
 
+		//Velocidad real del coche Uwu
+		b2Vec2 velocity = car_body->GetLinearVelocity();
 
+		float forward_speed = b2Dot(velocity, forward);
+		float sideways_speed = b2Dot(velocity, right);
+		float speed = velocity.Length();
 
-
-	//Logica de nuetro cochau (movimiento)
-		if (IsKeyDown(KEY_UP)) speed += 0.2f;
-		if (IsKeyDown(KEY_DOWN)) speed -= 0.3f;
-		else speed *= 0.98f;
-
-
-		//Logica del frno de mano
-
+		//Freno de mano
 		bool handbrake = IsKeyDown(KEY_LEFT_SHIFT);
 
-		//
-		if (handbrake) speed *= 0.92;
-
-
-
-
-
-
-
-
-		//NUEVO creamos el turbo
-
+		//Turbo
 		float top = max_speed;
-		if (IsKeyDown(KEY_SPACE)) top = max_speed * 1.6f;
+		if (IsKeyDown(KEY_SPACE)) top *= 1.6f;
 
+		//Rozamiento natural del coche
+		float acceleration = -0.8f * forward_speed;
 
-		//Para no tener velocidades insanas las cpamos
-		if (speed > top) speed = top;
-		//Para no entorpecer el trafico UwU yendo muy rapido en reversa
-		if (speed < -2.0f) speed = -2.0f;
+		//Frenado y marcha atras
+		if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
+		{
+			acceleration = b2Clamp(
+				(-2.0f - forward_speed) * 4.0f,
+				-16.0f, 6.0f);
+		}
 
+		//Aceleracion
+		else if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+		{
+			acceleration = b2Clamp(
+				(top - forward_speed) * 3.0f,
+				-10.0f, 10.0f);
+		}
 
+		//El freno de mano reduce la velocidad
+		if (handbrake)
+		{
+			acceleration -= b2Clamp(
+				forward_speed * 2.0f, -4.0f, 4.0f);
+		}
 
-		//Nuestro giro
+		//Para no atorpecer UwU o algo ns lo que diga el jonatan
+		car_body->ApplyForceToCenter(
+			(mass * acceleration) * forward, true);
+
+		//-UWU End C
+
+		//Nuestro giro (Uwu Giro) -C
 
 		float turn = 0.0f;
-		float friction = 0.0f;
 
-		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -3.0f ;
-		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 3.0f;
-		//Obviamente no le daremos velocidad lineal, sino que la angula
+		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -1.0f;
+		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 1.0f;
 
+		//Evitamos girar estando parados
+		float low_speed = b2Clamp(
+			b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
 
-		if (handbrake) turn *= 1.5f;
+		//A mayor velocidad, mas dificil girar
+		float high_speed = 1.0f / (1.0f + speed / 5.0f);
 
+		//Invertimos el giro en marcha atras
+		float direction = forward_speed < 0.0f ? -1.0f : 1.0f;
 
-		body->body->SetAngularVelocity(turn * speed / max_speed);
+		//El freno de mano facilita la rotacion
+		if (handbrake) turn *= 1.25f;
+
+		//Velocidad angular deseada
+		float target_turn =
+			turn * 3.0f * low_speed * high_speed * direction;
+
+		//Aplicamos el giro progresivamente
+		float angular_acceleration = b2Clamp(
+			(target_turn - car_body->GetAngularVelocity()) * 8.0f,
+			-8.0f, 8.0f);
+
+		//Aplicamos torque al coche Uwu soy el jonatan o algo
+		car_body->ApplyTorque(
+			car_body->GetInertia() * angular_acceleration, true);
 		//Se divide entre max_speed para que parado no se mueva
 
-
+		// End-C
 
 
 		//Realismo para mirar y moverse hacia nuestro morro
-		//Creamos un vector que siempre mira hacia delante alante 
-		b2Vec2 Espana = body->body->GetWorldVector(b2Vec2(0.0f, -1.0f));
-		//nos movemos en ese espacio del vector, Dentro de su subEspacio (Dios, el poder de las mates)
-		body->body->SetLinearVelocity( (speed * Espana) );
+		//Starto of the C hohoho		
+		float grip = 6.0f;
 
+		//Perdemos agarre al utilizar el freno de mano
+		if (handbrake) grip = 2.0f;
+
+		//Fuerza que se opone al derrape
+		float side_acceleration = b2Clamp(
+			-sideways_speed * 8.0f,
+			-grip, grip);
+
+		//Aplicamos la friccion lateral
+		car_body->ApplyForceToCenter(
+			(mass * side_acceleration) * right, true);
+		// -C
 
 
 
@@ -217,7 +259,6 @@ private:
 	//Vamos a darle los atributos que haran que nuestro yao mcquennnnnn se mueva, dale gassssss!!!!!!!!!!!!!!!!!!
 
 	Texture2D texture;
-	float speed = 0.0f; //+ hacia delante y - hacia atras UOOOO
 	float max_speed = 7.0f; //m/s
 
 };
@@ -386,11 +427,8 @@ bool ModuleGame::CleanUp()
 	UnloadTexture(circle);
 	UnloadTexture(box);
 	UnloadTexture(rick);
-<<<<<<< HEAD
 	UnloadTexture(car);
-=======
 	UnloadTexture(track);
->>>>>>> 229431cbef61e1bf1bd68659e34c892fe528e869
 
 	return true;
 }
@@ -442,7 +480,7 @@ update_status ModuleGame::Update()
 	// TODO 6: D increases the dynamic friction coefficient. Past 1.0, back to 0
 
 
-	if (IsKeyPressed(KEY_SPACE))
+	if (IsKeyPressed(KEY_R))
 	{
 		ray_on = !ray_on;
 		ray.x = GetMouseX();
