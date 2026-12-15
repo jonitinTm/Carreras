@@ -150,33 +150,24 @@ public:
 
 		if (handbrake)
 		{
-			acceleration -= b2Clamp(
-				forward_speed * 2.0f, -4.0f, 4.0f);
+			acceleration -= b2Clamp(forward_speed * 2.0f, -4.0f, 4.0f);
 		}
 
-		car_body->ApplyForceToCenter(
-			(mass * acceleration) * forward, true);
+		car_body->ApplyForceToCenter((mass * acceleration) * forward, true);
 
-		// Giro
 		float turn = 0.0f;
 
 		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -1.0f;
 		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 1.0f;
 
-		float low_speed = b2Clamp(
-			b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
-
+		float low_speed = b2Clamp(b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
 		float high_speed = 1.0f / (1.0f + speed / 5.0f);
 		float direction = forward_speed < 0.0f ? -1.0f : 1.0f;
 
 		if (handbrake) turn *= 1.25f;
 
-		float target_turn =
-			turn * 3.0f * low_speed * high_speed * direction;
-
-		float angular_acceleration = b2Clamp(
-			(target_turn - car_body->GetAngularVelocity()) * 8.0f,
-			-8.0f, 8.0f);
+		float target_turn = turn * 3.0f * low_speed * high_speed * direction;
+		float angular_acceleration = b2Clamp((target_turn - car_body->GetAngularVelocity()) * 8.0f, -8.0f, 8.0f);
 
 		car_body->ApplyTorque(car_body->GetInertia() * angular_acceleration, true);
 
@@ -184,12 +175,7 @@ public:
 		if (handbrake) grip = 2.0f;
 		float side_acceleration = b2Clamp(-sideways_speed * 8.0f, -grip, grip);
 
-		float side_acceleration = b2Clamp(
-			-sideways_speed * 8.0f,
-			-grip, grip);
-
-		car_body->ApplyForceToCenter(
-			(mass * side_acceleration) * right, true);
+		car_body->ApplyForceToCenter((mass * side_acceleration) * right, true);
 
 		// Dibujar el coche (siempre con su textura normal)
 		int x, y;
@@ -308,15 +294,8 @@ bool ModuleGame::Start()
 
 update_status ModuleGame::PreUpdate()
 {
-	if (state == MENU)
-	{
-		return UPDATE_CONTINUE;
-	}
-
-	if (player == NULL)
-	{
-		return UPDATE_CONTINUE;
-	}
+	if (state == MENU) return UPDATE_CONTINUE;
+	if (player == NULL) return UPDATE_CONTINUE;
 
 	Camera2D& cam = App->renderer->camera2d;
 
@@ -519,6 +498,27 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 
 	if (bodyB == sensor)
 		return;
+
+	if (bodyA == finish_sensor || bodyB == finish_sensor)
+	{
+		if (race_started && !race_finished && can_count_lap)
+		{
+			current_lap++;
+			can_count_lap = false;
+
+			if (current_lap >= total_laps)
+			{
+				race_finished = true;
+
+				if (!has_best || race_time < best_time)
+				{
+					best_time = race_time;
+					has_best = true;
+				}
+			}
+		}
+		return;
+	}
 
 	App->audio->PlayFx(bonus_fx);
 }
