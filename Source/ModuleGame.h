@@ -19,13 +19,13 @@ public:
 	~ModuleGame();
 	void DrawHUD();
 	bool Start();
-//Aqui sera donde moveremos la camara, por eso queremos que se actualize
+	//Aqui sera donde moveremos la camara, por eso queremos que se actualize
 	update_status PreUpdate();
 
 
 	update_status Update();
 
-	
+
 	bool CleanUp();
 
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
