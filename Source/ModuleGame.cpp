@@ -11,6 +11,8 @@
 
 //El circuito y las paredes usan la misma escala
 const int TRACK_SCALE = 6;
+const int BLOCK_SIZE = 16;
+const int CHUNK_SIZE = 128;
 
 //mapa
 static const int map_border[] = {
@@ -372,19 +374,101 @@ bool ModuleGame::Start()
 	nitro_efecto = LoadTexture("Assets/nitro.png");
 	track = LoadTexture("Assets/circuito.png");
 	SetTextureFilter(car, TEXTURE_FILTER_POINT);
-	SetTextureFilter(track, TEXTURE_FILTER_BILINEAR);
+	SetTextureFilter(track, TEXTURE_FILTER_POINT);
+
+	//El mapa tiene una textura de 16x16 por pixel original
+	block_track_ready = true;
+	for (int y = 0; y < 5; y++)
+	{
+		for (int x = 0; x < 4; x++)
+		{
+			const char* path = TextFormat("Assets/BlockTrack/track_%d_%d.png", x, y);
+			if (FileExists(path)) block_track[y][x] = LoadTexture(path);
+			Texture2D chunk = block_track[y][x];
+			int width = MIN(CHUNK_SIZE, 488 - x * CHUNK_SIZE) * BLOCK_SIZE;
+			int height = MIN(CHUNK_SIZE, 514 - y * CHUNK_SIZE) * BLOCK_SIZE;
+			if (!IsTextureReady(chunk) || chunk.width != width || chunk.height != height) block_track_ready = false;
+			else SetTextureFilter(chunk, TEXTURE_FILTER_POINT);
+		}
+	}
+	if (!block_track_ready)
+	{
+		for (int y = 0; y < 5; y++)
+			for (int x = 0; x < 4; x++)
+			{
+				if (IsTextureReady(block_track[y][x])) UnloadTexture(block_track[y][x]);
+				block_track[y][x] = {};
+			}
+	}
 	if (IsAudioDeviceReady())
 	{
 		bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 		nitro_fx = App->audio->LoadFx("Assets/freesound_community-nitro-activation-48077.wav");
+		LoadRaceAudio();
 	}
 
 	App->renderer->SetBackgroundColor(Color{62, 119, 41, 255});
 	player = new Car(App->physics, 108 * TRACK_SCALE, 270 * TRACK_SCALE, car);
 	entities.push_back(player);
+	player->body->listener = this;
 	LoadRecords();
 	ResetRace();
 	return true;
+}
+
+static Sound LoadRaceSound(const char* path, float volume)
+{
+	Sound sound = {};
+	if (FileExists(path)) sound = LoadSound(path);
+	if (IsSoundReady(sound)) SetSoundVolume(sound, volume);
+	return sound;
+}
+
+void ModuleGame::LoadRaceAudio()
+{
+	countdown_fx = LoadRaceSound("Assets/LocalAudio/countdown.wav", 0.65f);
+	go_fx = LoadRaceSound("Assets/LocalAudio/go.wav", 0.7f);
+	finish_fx = LoadRaceSound("Assets/LocalAudio/finish.wav", 0.65f);
+	impact_small = LoadRaceSound("Assets/LocalAudio/impact_small.wav", 0.55f);
+	impact_big = LoadRaceSound("Assets/LocalAudio/impact_big.wav", 0.7f);
+	if (FileExists("Assets/LocalAudio/engine.wav")) engine = LoadMusicStream("Assets/LocalAudio/engine.wav");
+	if (FileExists("Assets/LocalAudio/ambience.wav")) ambience = LoadMusicStream("Assets/LocalAudio/ambience.wav");
+	engine.looping = true;
+	ambience.looping = true;
+	if (IsMusicReady(ambience)) SetMusicVolume(ambience, 0.15f);
+}
+
+void ModuleGame::StopRaceAudio()
+{
+	if (IsSoundReady(countdown_fx)) StopSound(countdown_fx);
+	if (IsSoundReady(go_fx)) StopSound(go_fx);
+	if (IsSoundReady(finish_fx)) StopSound(finish_fx);
+	if (IsSoundReady(impact_small)) StopSound(impact_small);
+	if (IsSoundReady(impact_big)) StopSound(impact_big);
+	if (IsMusicReady(engine)) StopMusicStream(engine);
+	if (IsMusicReady(ambience)) StopMusicStream(ambience);
+}
+
+void ModuleGame::UpdateRaceAudio(float dt)
+{
+	if (IsMusicReady(ambience)) UpdateMusicStream(ambience);
+	if (IsMusicReady(engine))
+	{
+		float speed = player->body->body->GetLinearVelocity().Length();
+		float pitch = 0.7f + speed * 0.11f;
+		if (player->EstaUsandoNitro()) pitch += 0.18f;
+		engine_pitch += (b2Clamp(pitch, 0.7f, 1.9f) - engine_pitch) * (1.0f - expf(-6.0f * dt));
+		SetMusicPitch(engine, engine_pitch);
+		SetMusicVolume(engine, race_finished ? 0.0f : 0.20f + b2Min(speed * 0.015f, 0.15f));
+		if (!race_finished) UpdateMusicStream(engine);
+	}
+}
+
+//La fuerza del choque depende del impulso de Box2D
+void ModuleGame::CarImpact(float speed)
+{
+	if (race_started && !race_finished && impact_cooldown <= 0.0f)
+		pending_impact = b2Max(pending_impact, speed);
 }
 
 void ModuleGame::LoadRecords()
@@ -414,6 +498,16 @@ void ModuleGame::ResetRace()
 	App->physics->ReleaseMouseJoint();
 	ClearDebugEntities();
 	ray_on = false;
+	StopRaceAudio();
+	countdown_number = 0;
+	impact_cooldown = 0.0f;
+	pending_impact = 0.0f;
+	engine_pitch = 0.8f;
+	if (state == PLAYING)
+	{
+		if (IsMusicReady(engine)) PlayMusicStream(engine);
+		if (IsMusicReady(ambience)) PlayMusicStream(ambience);
+	}
 	race_started = false;
 	race_finished = false;
 	practice = App->physics->IsDebug();
@@ -436,11 +530,18 @@ void ModuleGame::FixedUpdate(float dt)
 	if (!race_started)
 	{
 		player->Stop();
+		int number = (int)ceilf(countdown - 0.001f);
+		if (number != countdown_number && number > 0)
+		{
+			countdown_number = number;
+			if (IsSoundReady(countdown_fx)) PlaySound(countdown_fx);
+		}
 		countdown -= dt;
 		if (countdown > 0.001f) return;
 		countdown = 0.0f;
 		race_started = true;
-		App->audio->PlayFx(bonus_fx);
+		if (IsSoundReady(go_fx)) PlaySound(go_fx);
+		else App->audio->PlayFx(bonus_fx);
 	}
 
 	previous_position = CarPosition(player->body);
@@ -453,6 +554,18 @@ void ModuleGame::AfterPhysicsStep(float dt)
 {
 	if (player == NULL || !race_started || race_finished) return;
 	race_time += dt;
+	impact_cooldown = b2Max(0.0f, impact_cooldown - dt);
+	if (pending_impact > 0.65f && impact_cooldown <= 0.0f)
+	{
+		Sound sound = pending_impact > 2.4f ? impact_big : impact_small;
+		if (IsSoundReady(sound))
+		{
+			SetSoundVolume(sound, b2Clamp(pending_impact * 0.18f, 0.20f, 0.85f));
+			PlaySound(sound);
+		}
+		impact_cooldown = 0.25f;
+	}
+	pending_impact = 0.0f;
 	Vector2 pos = CarPosition(player->body);
 	Vector2 previous = {previous_position.x / TRACK_SCALE, previous_position.y / TRACK_SCALE};
 	Vector2 current = {pos.x / TRACK_SCALE, pos.y / TRACK_SCALE};
@@ -467,12 +580,15 @@ void ModuleGame::AfterPhysicsStep(float dt)
 	last_lap_time = race_time - lap_start_time;
 	lap_start_time = race_time;
 	if (race_best_lap == 0.0f || last_lap_time < race_best_lap) race_best_lap = last_lap_time;
-	App->audio->PlayFx(bonus_fx);
+	if (current_lap < total_laps) App->audio->PlayFx(bonus_fx);
 
 	if (current_lap == total_laps)
 	{
 		race_finished = true;
 		player->Stop();
+		if (IsMusicReady(engine)) StopMusicStream(engine);
+		if (IsSoundReady(finish_fx)) PlaySound(finish_fx);
+		else App->audio->PlayFx(bonus_fx);
 		//El modo debug sirve para probar, pero no para guardar records
 		if (!practice)
 		{
@@ -489,9 +605,9 @@ void ModuleGame::UpdateCamera(float dt, bool reset)
 {
 	Camera2D& cam = App->renderer->camera2d;
 	Vector2 pos = CarPosition(player->body);
-	float angle = -player->body->GetRotation() * RAD2DEG;
-	cam.offset = {SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT * 0.63f};
-	cam.zoom = 1.75f;
+	float angle = rotate_camera ? -player->body->GetRotation() * RAD2DEG : 0.0f;
+	cam.offset = {SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT * (rotate_camera ? 0.63f : 0.5f)};
+	cam.zoom =3.75f;
 	if (reset)
 	{
 		cam.target = pos;
@@ -525,7 +641,10 @@ update_status ModuleGame::PreUpdate()
 
 	if (IsKeyPressed(KEY_R) || (race_finished && IsKeyPressed(KEY_ENTER))) ResetRace();
 	if (App->physics->IsDebug() && !race_finished) practice = true;
-	UpdateCamera(b2Clamp(GetFrameTime(), 0.0f, 0.25f));
+	float dt = b2Clamp(GetFrameTime(), 0.0f, 0.25f);
+	if (IsKeyPressed(KEY_C)) rotate_camera = !rotate_camera;
+	UpdateCamera(dt);
+	UpdateRaceAudio(dt);
 	if (App->physics->IsDebug()) DebugControls();
 	else
 	{
@@ -574,6 +693,17 @@ void ModuleGame::DestroyAllEntities()
 
 bool ModuleGame::CleanUp()
 {
+	StopRaceAudio();
+	if (IsSoundReady(countdown_fx)) UnloadSound(countdown_fx);
+	if (IsSoundReady(go_fx)) UnloadSound(go_fx);
+	if (IsSoundReady(finish_fx)) UnloadSound(finish_fx);
+	if (IsSoundReady(impact_small)) UnloadSound(impact_small);
+	if (IsSoundReady(impact_big)) UnloadSound(impact_big);
+	if (IsMusicReady(engine)) UnloadMusicStream(engine);
+	if (IsMusicReady(ambience)) UnloadMusicStream(ambience);
+	for (int y = 0; y < 5; y++)
+		for (int x = 0; x < 4; x++)
+			if (IsTextureReady(block_track[y][x])) UnloadTexture(block_track[y][x]);
 	DestroyAllEntities();
 	App->physics->DestroyBody(walls);
 	App->physics->DestroyBody(walls_inner);
@@ -590,7 +720,14 @@ bool ModuleGame::CleanUp()
 update_status ModuleGame::Update()
 {
 	if (state == MENU) return UPDATE_CONTINUE;
-	DrawTextureEx(track, {0.0f, 0.0f}, 0.0f, (float)TRACK_SCALE, WHITE);
+	if (block_track_ready)
+	{
+		for (int y = 0; y < 5; y++)
+			for (int x = 0; x < 4; x++)
+				DrawTextureEx(block_track[y][x], {(float)(x * CHUNK_SIZE * TRACK_SCALE),
+					(float)(y * CHUNK_SIZE * TRACK_SCALE)}, 0.0f, (float)TRACK_SCALE / BLOCK_SIZE, WHITE);
+	}
+	else DrawTextureEx(track, {0.0f, 0.0f}, 0.0f, (float)TRACK_SCALE, WHITE);
 	for (PhysicEntity* entity : entities) entity->Update();
 
 	if (App->physics->IsDebug())
@@ -681,12 +818,13 @@ void ModuleGame::DrawHUD()
 	DrawRectangle(25, 204, (int)(270 * player->GetNitro() / 100.0f), 18, player->EstaUsandoNitro() ? ORANGE : SKYBLUE);
 	DrawRectangleLines(25, 204, 270, 18, WHITE);
 
-	DrawRectangle(SCREEN_WIDTH - 216, 14, 202, 74, Fade(BLACK, 0.72f));
+	DrawRectangle(SCREEN_WIDTH - 216, 14, 202, 96, Fade(BLACK, 0.72f));
 	DrawText(TextFormat("%.0f km/h", player->body->body->GetLinearVelocity().Length() * 3.6f), SCREEN_WIDTH - 204, 24, 27, WHITE);
 	DrawText(TextFormat("CHECKPOINT %d/%d", next_checkpoint, CHECKPOINT_COUNT - 1), SCREEN_WIDTH - 204, 59, 16, WHITE);
+	DrawText(rotate_camera ? "Camera: Chase" : "Camera: Fixed", SCREEN_WIDTH - 204, 82, 16, WHITE);
 
 	DrawRectangle(0, SCREEN_HEIGHT - 32, SCREEN_WIDTH, 32, Fade(BLACK, 0.75f));
-	DrawCentered("WASD / Arrows: Drive    Space: Nitro    Shift: Handbrake    R: Restart    F1: Debug", SCREEN_HEIGHT - 24, 17, WHITE);
+	DrawCentered("WASD / Arrows: Drive    Space: Nitro    Shift: Handbrake    R: Restart    C: Camera    F1: Debug", SCREEN_HEIGHT - 24, 17, WHITE);
 	if (practice) DrawCentered("PRACTICE - RECORDS DISABLED", 18, 19, ORANGE);
 	if (App->physics->IsDebug())
 	{

@@ -356,6 +356,19 @@ void ModulePhysics::BeginContact(b2Contact* contact)
 		b->listener->OnCollision(b, a);
 }
 
+void ModulePhysics::PostSolve(b2Contact* contact, const b2ContactImpulse* impulse)
+{
+	b2Body* bodies[] = {contact->GetFixtureA()->GetBody(), contact->GetFixtureB()->GetBody()};
+	float force = 0.0f;
+	for (int i = 0; i < impulse->count; i++) force += impulse->normalImpulses[i];
+	for (int i = 0; i < 2; i++)
+	{
+		PhysBody* body = (PhysBody*)bodies[i]->GetUserData().pointer;
+		if (body != NULL && body->listener == App->scene_intro && bodies[i]->GetMass() > 0.0f)
+			App->scene_intro->CarImpact(force / bodies[i]->GetMass());
+	}
+}
+
 // PhysBody ------------------------------------
 void PhysBody::GetPosition(int& x, int& y) const
 {

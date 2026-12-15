@@ -74,3 +74,9 @@ packages/
 
 # Local race records
 /best_time.txt
+
+# Generated track and locally imported audio and textures
+/Assets/BlockTrack/
+/Assets/LocalAudio/
+/Assets/BlockTextures/
+/Tools/__pycache__/

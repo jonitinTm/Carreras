@@ -68,6 +68,7 @@ public:
 	void ApplyFriction(PhysBody* pbody, b2Vec2 applied_force);
 
 	void BeginContact(b2Contact* contact) override;
+	void PostSolve(b2Contact* contact, const b2ContactImpulse* impulse) override;
 
 public:
 

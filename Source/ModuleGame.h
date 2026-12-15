@@ -30,9 +30,13 @@ public:
 	void FixedUpdate(float dt);
 	void AfterPhysicsStep(float dt);
 	void ResetRace();
+	void CarImpact(float speed);
 
 private:
 	void UpdateCamera(float dt, bool reset = false);
+	void LoadRaceAudio();
+	void UpdateRaceAudio(float dt);
+	void StopRaceAudio();
 	void DebugControls();
 	void DestroyAllEntities();
 	void ClearDebugEntities();
@@ -45,10 +49,24 @@ private:
 	Texture2D rick = {};
 	Texture2D car = {};
 	Texture2D track = {};
+	Texture2D block_track[5][4] = {};
+	bool block_track_ready = false;
+	bool rotate_camera = false;
 	Texture2D portada = {};
 	Texture2D nitro_efecto = {};
 	uint32 bonus_fx = 0;
 	uint32 nitro_fx = 0;
+	Sound countdown_fx = {};
+	Sound go_fx = {};
+	Sound finish_fx = {};
+	Sound impact_small = {};
+	Sound impact_big = {};
+	Music engine = {};
+	Music ambience = {};
+	int countdown_number = 0;
+	float impact_cooldown = 0.0f;
+	float pending_impact = 0.0f;
+	float engine_pitch = 0.8f;
 	PhysBody* walls = NULL;
 	PhysBody* walls_inner = NULL;
 	Car* player = NULL;
