@@ -11,8 +11,27 @@
 //Para dibujar el circuito 3 veces mas grande
 const int TRACK_SCALE = 3;
 
+//mapa
+static const int map_border[] = {
+	170, 29,   170, 156,   70, 157,   70, 442,   191, 442,   191, 363,
+	270, 362,  271, 382,   292, 382,  293, 404,  315, 404,   316, 427,
+	336, 427,  337, 446,   358, 446,  359, 464,  468, 464,   468, 351,
+	439, 351,  438, 331,   413, 331,  412, 310,  394, 309,   394, 288,
+	351, 287,  352, 282,   468, 282,  468, 143,  401, 143,   400, 110,
+	315, 110,  315, 135,   303, 136,  302, 29
+};
 
 
+static const int map_inner[] = {
+	233, 89,   233, 161,   223, 162,   224, 242,   268, 242,   315, 195,
+	359, 196,   360, 206,   381, 206,   382, 214,   402, 214,   402, 225,
+	309, 225,   295, 239,   295, 288,   400, 393,   400, 396,   393, 403,
+	383, 405,   223, 245,   141, 246,   141, 382,   130, 382,   130, 226,
+	170, 226,   171, 211,   220, 210,   220, 158,   230, 157,   230, 89
+};
+
+
+//paret de dentrop
 
 
 
@@ -362,15 +381,28 @@ ModuleGame::~ModuleGame()
 // Load assets
 bool ModuleGame::Start()
 {
-	// NUEVO Creamos las paredes
-	const int border[8] = {
-		10,10,
-		10, SCREEN_HEIGHT - 10,
-		SCREEN_WIDTH - 10, SCREEN_HEIGHT - 10,
-		SCREEN_WIDTH - 10, 10
-	};
-	// NUEVO Creamos la chain y le pasamos nuestro conjunto de puntos en el espacio
-	walls = App->physics->CreateChain(0, 0, border, 8);
+	// NUEVO Creamos las paredes, multiplicando los puntos por la escala
+
+	const int border_count = sizeof(map_border) / sizeof(int);
+	int border_scaled[border_count];
+
+	for (int i = 0; i < border_count; i++)
+	{
+		border_scaled[i] = map_border[i] * TRACK_SCALE;
+	}
+
+	walls = App->physics->CreateChain(0, 0, border_scaled, border_count);
+
+
+	//hacemos lo mismo para la paret del centor
+	const int inner_count = sizeof(map_inner) / sizeof(int);
+	int inner_scaled[inner_count];
+
+	for (int i = 0; i < inner_count; i++)
+		inner_scaled[i] = map_inner[i] * TRACK_SCALE;
+
+	walls_inner = App->physics->CreateChain(0, 0, inner_scaled, inner_count);
+
 	LOG("Loading Intro assets");
 	bool ret = true;
 
@@ -392,18 +424,91 @@ bool ModuleGame::Start()
 	//El resto lo ponemos verde
 	App->renderer->SetBackgroundColor(Color{ 62, 119, 41, 255 });
 
-
+	/*
 	// Sensor at the bottom of the screen
 	sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
 	sensor->listener = this;
-
+	*/
 
 	//NUEVO Vamos a dibujar el coche en el centro, le damos su cuerpo y cordenadas
 	//Y obvio lo añadimos a la lista de entities y ya se regula, por el codigo que tenemos en el update
-	entities.push_back(new Car(App->physics, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, car));
+	
+	//Creamos el player en la meta
+	player = new Car(App->physics, 108 * TRACK_SCALE, 270 * TRACK_SCALE, car);
+	entities.push_back(player);
+
+
+	//ponemos la camara al jugador al empezar
+	int x, y;
+	player->body->GetPosition(x, y);
+	App->renderer->camera2d.target = { (float)x, (float)y };
+
+
+
+
 
 	return ret;
 }
+
+
+
+
+// logica del movimiento de la camara
+
+update_status ModuleGame::PreUpdate()
+{
+
+	//por si no existe el player, no haga nada
+	if (player == NULL)
+	{
+		return UPDATE_CONTINUE;
+	}
+
+	//cogemos nuestra camara y la llamamos cam (Obviamente cojemos su referencia)
+	Camera2D& cam = App->renderer->camera2d;
+
+	//creamos variables y le asignamos el valos de donde esta el player
+
+	//las rellenamos con el GetPosition
+
+	int car_x, car_y;
+	player->body->GetPosition(car_x, car_y);
+
+	//movemos la camara alrededor de player
+
+	cam.target.x += (car_x - cam.target.x) * camera_smooth;
+
+	cam.target.y += (car_y - cam.target.y) * camera_smooth;
+
+	//definimos todo para saber los extremos del mapa
+	float map_w = (SCREEN_WIDTH * TRACK_SCALE);
+
+	float map_h = (SCREEN_HEIGHT * TRACK_SCALE);
+
+
+	float half_view_w = (SCREEN_WIDTH / 2.0f) / cam.zoom;
+
+	float half_view_h = (SCREEN_HEIGHT / 2.0f) / cam.zoom;
+
+
+
+	// con el b2clamp lo restingimos a unos valores que queremos, sin pasarse de los limite que ponemos
+
+	cam.target.x = b2Clamp(cam.target.x, half_view_w, map_w - half_view_w);
+
+	cam.target.y = b2Clamp(cam.target.y, half_view_h, map_h - half_view_h);
+
+	return UPDATE_CONTINUE;
+
+
+
+
+
+
+
+}
+
+
 
 
 
@@ -414,6 +519,8 @@ bool ModuleGame::CleanUp()
 
 	DestroyAllEntities();
 
+	player = NULL;
+
 	App->physics->DestroyBody(sensor);
 	sensor = NULL;
 
@@ -422,6 +529,8 @@ bool ModuleGame::CleanUp()
 	App->physics->DestroyBody(walls);
 	walls = NULL;
 
+	App->physics->DestroyBody(walls_inner);
+	walls_inner = NULL;
 
 	//Eliminamos las texturas
 	UnloadTexture(circle);

@@ -10,7 +10,7 @@
 
 class PhysBody;
 class PhysicEntity;
-
+class Car;
 
 class ModuleGame : public Module
 {
@@ -19,7 +19,13 @@ public:
 	~ModuleGame();
 
 	bool Start();
+//Aqui sera donde moveremos la camara, por eso queremos que se actualize
+	update_status PreUpdate();
+
+
 	update_status Update();
+
+	
 	bool CleanUp();
 
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
@@ -47,8 +53,13 @@ public:
 
 	//Vamos a crear un nuevo objeto que seran las paredes
 	PhysBody* walls = NULL;
+	PhysBody* walls_inner = NULL;
+	//Movimiento de la camara
+	float camera_smooth = 0.1f;
 
 
+	//Nuestro coche
+	Car* player = NULL;
 
 	std::vector<PhysBody*> bodies_to_destroy;
 };

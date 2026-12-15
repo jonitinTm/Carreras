@@ -12,7 +12,7 @@ ModuleRender::ModuleRender(Application* app, bool start_enabled) : Module(app, s
 
 
     //NUEVO Construimos la camara
-
+    //Aqui la estamos construyendo de manera estatica, rellenando sus 4 valores
     camera2d.offset = {SCREEN_WIDTH/2.0F, SCREEN_HEIGHT / 2.0f};
     camera2d.target = { SCREEN_WIDTH / 2.0F, SCREEN_HEIGHT / 2.0f };
     camera2d.rotation = 0.0f;
