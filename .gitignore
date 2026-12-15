@@ -71,3 +71,6 @@ ipch/
 *.db
 *.opendb
 packages/
+
+# Local race records
+/best_time.txt

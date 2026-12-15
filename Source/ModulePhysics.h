@@ -61,6 +61,8 @@ public:
 	PhysBody* CreateChain(int x, int y, const int* points, int size);
 
 	void DestroyBody(PhysBody* pbody);
+	bool IsDebug() const { return debug; }
+	void ReleaseMouseJoint();
 
 	// Top view friction against the floor. applied_force: the other forces on the body this frame (N)
 	void ApplyFriction(PhysBody* pbody, b2Vec2 applied_force);
@@ -76,6 +78,7 @@ public:
 private:
 
 	bool debug;
+	float accumulator = 0.0f;
 	b2World* world;
 
 	// Static body with no fixtures, needed to create joints like the mouse joint

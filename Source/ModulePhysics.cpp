@@ -2,8 +2,8 @@
 #include "Application.h"
 #include "ModuleRender.h"
 #include "ModulePhysics.h"
+#include "ModuleGame.h"
 
-#include "p2Point.h"
 
 #include <math.h>
 
@@ -42,30 +42,50 @@ bool ModulePhysics::Start()
 
 update_status ModulePhysics::PreUpdate()
 {
-	world->Step(PHYSICS_DT, 8, 3);
+	if (IsKeyPressed(KEY_F1))
+	{
+		debug = !debug;
+		if (!debug) ReleaseMouseJoint();
+	}
+
+	//La fisica siempre avanza en pasos de 1/60s, aunque cambien los FPS
+	if (!App->scene_intro->IsPlaying())
+	{
+		accumulator = 0.0f;
+		return UPDATE_CONTINUE;
+	}
+
+	accumulator += b2Clamp(GetFrameTime(), 0.0f, 0.25f);
+	while (accumulator >= PHYSICS_DT)
+	{
+		App->scene_intro->FixedUpdate(PHYSICS_DT);
+		world->Step(PHYSICS_DT, 8, 3);
+		App->scene_intro->AfterPhysicsStep(PHYSICS_DT);
+		accumulator -= PHYSICS_DT;
+	}
 
 	return UPDATE_CONTINUE;
 }
 
+void ModulePhysics::ReleaseMouseJoint()
+{
+	if (mouse_joint != NULL)
+	{
+		world->DestroyJoint(mouse_joint);
+		mouse_joint = NULL;
+	}
+}
+
 update_status ModulePhysics::PostUpdate()
 {
-	if (IsKeyPressed(KEY_F1))
+	if (!debug || !App->scene_intro->IsPlaying())
 	{
-		debug = !debug;
-	}
-
-	if (!debug)
-	{
-		// The mouse joint only lives in debug mode
-		if (mouse_joint != NULL)
-		{
-			world->DestroyJoint(mouse_joint);
-			mouse_joint = NULL;
-		}
+		ReleaseMouseJoint();
 		return UPDATE_CONTINUE;
 	}
 
-	b2Vec2 mouse_position(PIXEL_TO_METERS(GetMouseX()), PIXEL_TO_METERS(GetMouseY()));
+	Vector2 mouse_world = GetScreenToWorld2D(GetMousePosition(), App->renderer->camera2d);
+	b2Vec2 mouse_position(PIXEL_TO_METERS(mouse_world.x), PIXEL_TO_METERS(mouse_world.y));
 	b2Body* body_clicked = NULL;
 
 	// Bonus code: this will iterate all objects in the world and draw the circles
@@ -79,12 +99,12 @@ update_status ModulePhysics::PostUpdate()
 				case b2Shape::e_circle:
 				{
 					b2CircleShape* shape = (b2CircleShape*)f->GetShape();
-					b2Vec2 pos = f->GetBody()->GetPosition();
+					b2Vec2 pos = b->GetWorldPoint(shape->m_p);
 					
 					DrawCircle(METERS_TO_PIXELS(pos.x), METERS_TO_PIXELS(pos.y), (float)METERS_TO_PIXELS(shape->m_radius), Color{0, 0, 0, 128});
 
 					// Radius line to see the rotation
-					b2Vec2 edge = b->GetWorldPoint(b2Vec2(shape->m_radius, 0.0f));
+					b2Vec2 edge = b->GetWorldPoint(shape->m_p + b2Vec2(shape->m_radius, 0.0f));
 					DrawLine(METERS_TO_PIXELS(pos.x), METERS_TO_PIXELS(pos.y), METERS_TO_PIXELS(edge.x), METERS_TO_PIXELS(edge.y), WHITE);
 				}
 				break;
@@ -100,13 +120,13 @@ update_status ModulePhysics::PostUpdate()
 					{
 						v = b->GetWorldPoint(polygonShape->m_vertices[i]);
 						if(i > 0)
-							DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), RED);
+							DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), f->IsSensor() ? YELLOW : RED);
 
 						prev = v;
 					}
 
 					v = b->GetWorldPoint(polygonShape->m_vertices[0]);
-					DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), RED);
+					DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), f->IsSensor() ? YELLOW : RED);
 				}
 				break;
 
@@ -124,8 +144,6 @@ update_status ModulePhysics::PostUpdate()
 						prev = v;
 					}
 
-					v = b->GetWorldPoint(shape->m_vertices[0]);
-					DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), GREEN);
 				}
 				break;
 
@@ -140,6 +158,7 @@ update_status ModulePhysics::PostUpdate()
 					DrawLine(METERS_TO_PIXELS(v1.x), METERS_TO_PIXELS(v1.y), METERS_TO_PIXELS(v2.x), METERS_TO_PIXELS(v2.y), BLUE);
 				}
 				break;
+				default: break;
 			}
 
 			// Mouse button 1 pressed: test if the current body contains mouse position
@@ -177,11 +196,7 @@ update_status ModulePhysics::PostUpdate()
 	}
 
 	// Mouse button released: destroy the joint
-	if (mouse_joint != NULL && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
-	{
-		world->DestroyJoint(mouse_joint);
-		mouse_joint = NULL;
-	}
+	if (mouse_joint != NULL && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) ReleaseMouseJoint();
 
 	return UPDATE_CONTINUE;
 }
