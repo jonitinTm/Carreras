@@ -12,7 +12,6 @@ class PhysBody;
 class PhysicEntity;
 class Car;
 
-// Estados del juego para el menu y la partida
 enum GameState
 {
 	MENU,
@@ -27,7 +26,6 @@ public:
 	void DrawHUD();
 	bool Start();
 
-	// Aqui sera donde moveremos la camara
 	update_status PreUpdate();
 	update_status Update();
 	bool CleanUp();
@@ -42,9 +40,13 @@ public:
 	bool race_started = false;
 	bool race_finished = false;
 	float race_time = 0.0f;
-	float race_limit = 60.0f;
 	float best_time = 0.0f;
 	bool has_best = false;
+
+	// Vueltas
+	int current_lap = 0;
+	int total_laps = 2;
+	bool can_count_lap = false;
 
 public:
 
@@ -62,20 +64,16 @@ public:
 	vec2<int> ray;
 	bool ray_on;
 
-	// Estado actual (MENU o PLAYING)
 	GameState state = MENU;
 
-	// Sensor at the bottom of the screen
 	PhysBody* sensor;
+	PhysBody* finish_sensor = NULL;
 
-	// Vamos a crear un nuevo objeto que seran las paredes
 	PhysBody* walls = NULL;
 	PhysBody* walls_inner = NULL;
 
-	// Movimiento de la camara
 	float camera_smooth = 0.1f;
 
-	// Nuestro coche
 	Car* player = NULL;
 
 	std::vector<PhysBody*> bodies_to_destroy;
