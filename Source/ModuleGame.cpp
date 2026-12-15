@@ -9,6 +9,7 @@
 #include <cstdlib>
 
 
+//Para dibujar el circuito 3 veces mas grande
 const int TRACK_SCALE = 3;
 
 //mapa
@@ -31,13 +32,26 @@ static const int map_inner[] = {
 };
 
 
+//paret de dentrop
+
+
+
+
+// Base class for everything in the scene that has a physics body
 class PhysicEntity
 {
 protected:
-	PhysicEntity(PhysBody* _body) : body(_body) {}
+
+	PhysicEntity(PhysBody* _body)
+		: body(_body)
+	{
+
+	}
 
 public:
 	virtual ~PhysicEntity() = default;
+
+	// Draw the entity at the position of its body
 	virtual void Update() = 0;
 
 public:
@@ -48,7 +62,10 @@ class Circle : public PhysicEntity
 {
 public:
 	Circle(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateCircle(_x, _y, 25)), texture(_texture) {
+		: PhysicEntity(physics->CreateCircle(_x, _y, 25))
+		, texture(_texture)
+	{
+
 	}
 
 	void Update() override
@@ -56,8 +73,10 @@ public:
 		int x, y;
 		body->GetPosition(x, y);
 
+		// Red when the mouse is inside the body
 		Color tint = body->Contains(GetMouseX(), GetMouseY()) ? RED : WHITE;
 
+		// Box2D positions are the center of the body: draw the texture around its center
 		Rectangle source = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
 		Rectangle dest = { (float)x, (float)y, (float)texture.width, (float)texture.height };
 		Vector2 origin = { (float)texture.width / 2.0f, (float)texture.height / 2.0f };
@@ -72,7 +91,10 @@ class Box : public PhysicEntity
 {
 public:
 	Box(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateRectangle(_x, _y, 50, 25)), texture(_texture) {
+		: PhysicEntity(physics->CreateRectangle(_x, _y, 50, 25))
+		, texture(_texture)
+	{
+
 	}
 
 	void Update() override
@@ -93,9 +115,14 @@ private:
 };
 
 
+
+
+//NUEVO Creacion de la clase de Car
 class Car : public PhysicEntity
 {
+
 public:
+
 	Car(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
 		: PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
 		, texture(_texture)
@@ -104,50 +131,69 @@ public:
 	}
 
 	float GetNitro() const { return nitro; }
+	bool EstaUsandoNitro() const { return nitro_activo; }
+
 
 	void Update() override
 	{
+
+		// NUEVO -C Vamos a hacer que al chocar pierda velocidad
+// Cogemos el cuerpo fisico del coche
 		b2Body* car_body = body->body;
 		float mass = car_body->GetMass();
 
+		//Direcciones del coche
 		b2Vec2 forward = car_body->GetWorldVector(b2Vec2(0.0f, -1.0f));
 		b2Vec2 right = car_body->GetWorldVector(b2Vec2(1.0f, 0.0f));
 
+		//Velocidad real del coche Uwu
 		b2Vec2 velocity = car_body->GetLinearVelocity();
 
 		float forward_speed = b2Dot(velocity, forward);
 		float sideways_speed = b2Dot(velocity, right);
 		float speed = velocity.Length();
 
+		//Freno de mano
 		bool handbrake = IsKeyDown(KEY_LEFT_SHIFT);
 
+		// --- NITRO (barra espaciadora) ---
 		bool quiere_nitro = IsKeyDown(KEY_SPACE) && nitro > 0.0f;
+		nitro_activo = quiere_nitro;
 
 		float top = max_speed;
 
 		if (quiere_nitro)
 		{
-			top *= 1.6f;
-			nitro -= 40.0f * GetFrameTime();
+			top *= 1.6f;                       // más velocidad máxima
+			nitro -= 40.0f * GetFrameTime();   // gasta nitro
 			if (nitro < 0.0f) nitro = 0.0f;
 		}
 		else
 		{
-			nitro += 15.0f * GetFrameTime();
+			nitro += 15.0f * GetFrameTime();   // recarga poco a poco
 			if (nitro > 100.0f) nitro = 100.0f;
 		}
 
+		//Rozamiento natural del coche
 		float acceleration = -0.8f * forward_speed;
 
+		//Frenado y marcha atras
 		if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
 		{
-			acceleration = b2Clamp((-2.0f - forward_speed) * 4.0f, -16.0f, 6.0f);
-		}
-		else if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
-		{
-			acceleration = b2Clamp((top - forward_speed) * 3.0f, -10.0f, 10.0f);
+			acceleration = b2Clamp(
+				(-2.0f - forward_speed) * 4.0f,
+				-16.0f, 6.0f);
 		}
 
+		//Aceleracion
+		else if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+		{
+			acceleration = b2Clamp(
+				(top - forward_speed) * 3.0f,
+				-10.0f, 10.0f);
+		}
+
+		//El freno de mano reduce la velocidad
 		if (handbrake)
 		{
 			acceleration -= b2Clamp(forward_speed * 2.0f, -4.0f, 4.0f);
@@ -162,8 +208,11 @@ public:
 
 		float low_speed = b2Clamp(b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
 		float high_speed = 1.0f / (1.0f + speed / 5.0f);
+
+		//Invertimos el giro en marcha atras
 		float direction = forward_speed < 0.0f ? -1.0f : 1.0f;
 
+		//El freno de mano facilita la rotacion
 		if (handbrake) turn *= 1.25f;
 
 		float target_turn = turn * 3.0f * low_speed * high_speed * direction;
@@ -173,33 +222,59 @@ public:
 
 		float grip = 6.0f;
 		if (handbrake) grip = 2.0f;
-		float side_acceleration = b2Clamp(-sideways_speed * 8.0f, -grip, grip);
 
 		car_body->ApplyForceToCenter((mass * side_acceleration) * right, true);
 
-		// Dibujar el coche (siempre con su textura normal)
 		int x, y;
+
+
+		//RAD2DEG convertir angulos a radianes
 		body->GetPosition(x, y);
 
+		//Vamos a coger su angulo, para poder usarlo 
+
 		float angle = body->GetRotation() * RAD2DEG;
+
+
+
+		//Ahora si a dibujar
 
 		Rectangle source = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
 		Rectangle dest = { (float)x, (float)y, 20.0f, 40.0f };
 		Vector2 origin = { 10.0f, 20.0f };
 
 		DrawTexturePro(texture, source, dest, origin, angle, WHITE);
+
+
 	}
 
+
 private:
+	//Vamos a darle los atributos que haran que nuestro yao mcquennnnnn se mueva, dale gassssss!!!!!!!!!!!!!!!!!!
+
 	Texture2D texture;
-	float max_speed = 7.0f;
-	float nitro = 100.0f;
+	float max_speed = 7.0f; //m/s
+	float nitro = 100.0f;   // de 0 a 100
+	bool nitro_activo = false;
+
 };
+
+
+
+
+
+
+
+
+
+
+
 
 
 class Rick : public PhysicEntity
 {
 public:
+	// Pivot 0, 0
 	static constexpr int rick_head[64] = {
 		14, 36, 42, 40, 40, 0, 75, 30, 88, 4, 94, 39, 111, 36,
 		104, 58, 107, 62, 117, 67, 109, 73, 110, 85, 106, 91,
@@ -209,7 +284,10 @@ public:
 	};
 
 	Rick(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateChain(_x, _y, rick_head, 64)), texture(_texture) {
+		: PhysicEntity(physics->CreateChain(_x, _y, rick_head, 64))
+		, texture(_texture)
+	{
+
 	}
 
 	void Update() override
@@ -217,6 +295,7 @@ public:
 		int x, y;
 		body->GetPosition(x, y);
 
+		// Chains have no volume: Contains() is never true for them
 		Color tint = body->Contains(GetMouseX(), GetMouseY()) ? RED : WHITE;
 
 		DrawTextureEx(texture, Vector2{ (float)x, (float)y }, body->GetRotation() * RAD2DEG, 1.0f, tint);
@@ -225,6 +304,18 @@ public:
 private:
 	Texture2D texture;
 };
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 ModuleGame::ModuleGame(Application* app, bool start_enabled) : Module(app, start_enabled)
@@ -238,8 +329,11 @@ ModuleGame::~ModuleGame()
 {
 }
 
+// Load assets
 bool ModuleGame::Start()
 {
+	// NUEVO Creamos las paredes, multiplicando los puntos por la escala
+
 	const int border_count = sizeof(map_border) / sizeof(int);
 	int border_scaled[border_count];
 
@@ -250,6 +344,8 @@ bool ModuleGame::Start()
 
 	walls = App->physics->CreateChain(0, 0, border_scaled, border_count);
 
+
+	//hacemos lo mismo para la paret del centor
 	const int inner_count = sizeof(map_inner) / sizeof(int);
 	int inner_scaled[inner_count];
 
@@ -270,59 +366,109 @@ bool ModuleGame::Start()
 	SetTextureFilter(car, TEXTURE_FILTER_POINT);
 
 	portada = LoadTexture("Assets/portada.png");
+	nitro_efecto = LoadTexture("Assets/nitro.png");
+
 	bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
+
+
+	//meter las textura
+
 	track = LoadTexture("Assets/circuito.png");
+	//El resto lo ponemos verde
 	App->renderer->SetBackgroundColor(Color{ 62, 119, 41, 255 });
 
+	/*
+	// Sensor at the bottom of the screen
+	sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
+	sensor->listener = this;
+	*/
+
+	//NUEVO Vamos a dibujar el coche en el centro, le damos su cuerpo y cordenadas
+	//Y obvio lo añadimos a la lista de entities y ya se regula, por el codigo que tenemos en el update
+
+	//Creamos el player en la meta
 	player = new Car(App->physics, 108 * TRACK_SCALE, 270 * TRACK_SCALE, car);
 	entities.push_back(player);
+
+
+	//ponemos la camara al jugador al empezar
+	int x, y;
+	player->body->GetPosition(x, y);
+	App->renderer->camera2d.target = { (float)x, (float)y };
 
 	// Sensor de meta
 	finish_sensor = App->physics->CreateRectangleSensor(108 * TRACK_SCALE, 330 * TRACK_SCALE, 30, 15);
 	finish_sensor->listener = this;
 
-	int x, y;
-	player->body->GetPosition(x, y);
-	App->renderer->camera2d.target = { (float)x, (float)y };
-
-	state = MENU;
-
 	return ret;
 }
 
 
+
+// logica del movimiento de la camara
+
 update_status ModuleGame::PreUpdate()
 {
-	if (state == MENU) return UPDATE_CONTINUE;
-	if (player == NULL) return UPDATE_CONTINUE;
 
+	//por si no existe el player, no haga nada
+	if (player == NULL || state == MENU)
+	{
+		return UPDATE_CONTINUE;
+	}
+
+	//cogemos nuestra camara y la llamamos cam (Obviamente cojemos su referencia)
 	Camera2D& cam = App->renderer->camera2d;
+
+	//creamos variables y le asignamos el valos de donde esta el player
+
+	//las rellenamos con el GetPosition
 
 	int car_x, car_y;
 	player->body->GetPosition(car_x, car_y);
 
+	//movemos la camara alrededor de player
+
 	cam.target.x += (car_x - cam.target.x) * camera_smooth;
+
 	cam.target.y += (car_y - cam.target.y) * camera_smooth;
 
+	//definimos todo para saber los extremos del mapa
 	float map_w = (SCREEN_WIDTH * TRACK_SCALE);
+
 	float map_h = (SCREEN_HEIGHT * TRACK_SCALE);
 
+
 	float half_view_w = (SCREEN_WIDTH / 2.0f) / cam.zoom;
+
 	float half_view_h = (SCREEN_HEIGHT / 2.0f) / cam.zoom;
 
+
+
+	// con el b2clamp lo restingimos a unos valores que queremos, sin pasarse de los limite que ponemos
+
 	cam.target.x = b2Clamp(cam.target.x, half_view_w, map_w - half_view_w);
+
 	cam.target.y = b2Clamp(cam.target.y, half_view_h, map_h - half_view_h);
 
 	return UPDATE_CONTINUE;
+
+
+
+
+
+
+
 }
 
 
+// Unload assets
 bool ModuleGame::CleanUp()
 {
 	LOG("Unloading Intro scene");
 
 	DestroyAllEntities();
+
 	player = NULL;
 
 	App->physics->DestroyBody(sensor);
@@ -331,29 +477,37 @@ bool ModuleGame::CleanUp()
 	App->physics->DestroyBody(finish_sensor);
 	finish_sensor = NULL;
 
+	//Destruimos nuestras paredes
 	App->physics->DestroyBody(walls);
 	walls = NULL;
 
 	App->physics->DestroyBody(walls_inner);
 	walls_inner = NULL;
 
+	//Eliminamos las texturas
 	UnloadTexture(circle);
 	UnloadTexture(box);
 	UnloadTexture(rick);
 	UnloadTexture(car);
 	UnloadTexture(track);
 	UnloadTexture(portada);
+	UnloadTexture(nitro_efecto);
 
 	return true;
 }
 
 
+
+// Update: draw background
 update_status ModuleGame::Update()
 {
 	if (state == MENU) return UPDATE_CONTINUE;
 
+	//Dibujar las texturas, usamos este para poder escalarlo por 3
 	DrawTextureEx(track, Vector2{ 0.0f, 0.0f }, 0.0f, (float)TRACK_SCALE, WHITE);
 
+
+	// Destroy the bodies that touched the sensor
 	for (PhysBody* body : bodies_to_destroy)
 	{
 		for (PhysicEntity* entity : entities)
@@ -366,6 +520,28 @@ update_status ModuleGame::Update()
 		}
 	}
 	bodies_to_destroy.clear();
+
+	// Top view balls ------------------------------------------------------
+
+	// TODO 1: Every second, create a ball at the left of the screen, at a random height
+	// Destroy it after 10 seconds
+
+
+	// TODO 2: Push each ball to the right with a constant force
+
+
+	// TODO 3: Random mass for each ball, from 1 kg to 100 kg. Heavier balls are bigger
+
+
+	// TODO 4: Friction against the floor: static and dynamic
+	// Implement it in ModulePhysics::ApplyFriction()
+
+
+	// TODO 5: S increases the static friction coefficient. Past 1.0, back to 0
+
+
+	// TODO 6: D increases the dynamic friction coefficient. Past 1.0, back to 0
+
 
 	// --- LOGICA DE CARRERA ---
 	if (player != NULL)
@@ -446,6 +622,8 @@ update_status ModuleGame::Update()
 		DestroyAllEntities();
 	}
 
+	// Prepare for raycast ------------------------------------------------------
+
 	vec2i mouse;
 	mouse.x = GetMouseX();
 	mouse.y = GetMouseY();
@@ -453,10 +631,13 @@ update_status ModuleGame::Update()
 
 	vec2f normal(0.0f, 0.0f);
 
+	// All draw functions ------------------------------------------------------
+
 	for (PhysicEntity* entity : entities)
 	{
 		entity->Update();
 
+		// Keep the closest hit
 		if (ray_on)
 		{
 			vec2f hit_normal(0.0f, 0.0f);
@@ -469,6 +650,10 @@ update_status ModuleGame::Update()
 		}
 	}
 
+	// TODO 5 and 6: Show both coefficients at the bottom of the screen
+
+
+	// ray -----------------
 	if (ray_on == true)
 	{
 		vec2f destination((float)(mouse.x - ray.x), (float)(mouse.y - ray.y));
@@ -486,11 +671,14 @@ update_status ModuleGame::Update()
 	return UPDATE_CONTINUE;
 }
 
-
+// Circles play bonus_fx when they collide
 void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 {
+	// Bodies that touch the sensor are destroyed
 	if (bodyA == sensor)
 	{
+		// Never destroy bodies inside a collision callback: the world is locked
+		// Keep them in a list and destroy them in Update()
 		if (bodyB != NULL && std::find(bodies_to_destroy.begin(), bodies_to_destroy.end(), bodyB) == bodies_to_destroy.end())
 			bodies_to_destroy.push_back(bodyB);
 		return;
@@ -604,6 +792,14 @@ void ModuleGame::DrawHUD()
 
 	if (player == NULL) return;
 
+	// --- EFECTO DE NITRO A PANTALLA COMPLETA ---
+	if (player->EstaUsandoNitro() && IsTextureReady(nitro_efecto))
+	{
+		Rectangle src_nitro = { 0.0f, 0.0f, (float)nitro_efecto.width, (float)nitro_efecto.height };
+		Rectangle dst_nitro = { 0.0f, 0.0f, (float)SCREEN_WIDTH, (float)SCREEN_HEIGHT };
+		DrawTexturePro(nitro_efecto, src_nitro, dst_nitro, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+	}
+
 	// Barra de nitro
 	DrawRectangle(20, 20, 200, 20, DARKGRAY);
 	float valor = player->GetNitro();
@@ -617,7 +813,7 @@ void ModuleGame::DrawHUD()
 	DrawText(timeText, 20, 80, 20, WHITE);
 
 	char lapText[64];
-	sprintf_s(lapText, "Vueltas: %d / %d", current_lap, total_laps);
+	sprintf_s(lapText, "VUELTAS: %d / %d", current_lap, total_laps);
 	DrawText(lapText, 20, 105, 20, WHITE);
 
 	if (has_best)
