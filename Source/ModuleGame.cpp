@@ -6,9 +6,9 @@
 #include "ModulePhysics.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 
-//Para dibujar el circuito 3 veces mas grande
 const int TRACK_SCALE = 3;
 
 //mapa
@@ -31,20 +31,13 @@ static const int map_inner[] = {
 };
 
 
-// Base class for everything in the scene that has a physics body
 class PhysicEntity
 {
 protected:
-
-	PhysicEntity(PhysBody* _body)
-		: body(_body)
-	{
-
-	}
+	PhysicEntity(PhysBody* _body) : body(_body) {}
 
 public:
 	virtual ~PhysicEntity() = default;
-
 	virtual void Update() = 0;
 
 public:
@@ -55,10 +48,7 @@ class Circle : public PhysicEntity
 {
 public:
 	Circle(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateCircle(_x, _y, 25))
-		, texture(_texture)
-	{
-
+		: PhysicEntity(physics->CreateCircle(_x, _y, 25)), texture(_texture) {
 	}
 
 	void Update() override
@@ -82,10 +72,7 @@ class Box : public PhysicEntity
 {
 public:
 	Box(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateRectangle(_x, _y, 50, 25))
-		, texture(_texture)
-	{
-
+		: PhysicEntity(physics->CreateRectangle(_x, _y, 50, 25)), texture(_texture) {
 	}
 
 	void Update() override
@@ -106,11 +93,9 @@ private:
 };
 
 
-// NUEVO: clase Car con NITRO
 class Car : public PhysicEntity
 {
 public:
-
 	Car(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
 		: PhysicEntity(physics->CreateRectangle(_x, _y, 10, 20))
 		, texture(_texture)
@@ -118,7 +103,6 @@ public:
 		body->body->SetGravityScale(0.0f);
 	}
 
-	// Getter para que el HUD pueda leer el nitro
 	float GetNitro() const { return nitro; }
 
 	void Update() override
@@ -126,56 +110,44 @@ public:
 		b2Body* car_body = body->body;
 		float mass = car_body->GetMass();
 
-		// Direcciones del coche
 		b2Vec2 forward = car_body->GetWorldVector(b2Vec2(0.0f, -1.0f));
 		b2Vec2 right = car_body->GetWorldVector(b2Vec2(1.0f, 0.0f));
 
-		// Velocidad real del coche
 		b2Vec2 velocity = car_body->GetLinearVelocity();
 
 		float forward_speed = b2Dot(velocity, forward);
 		float sideways_speed = b2Dot(velocity, right);
 		float speed = velocity.Length();
 
-		// Freno de mano
 		bool handbrake = IsKeyDown(KEY_LEFT_SHIFT);
 
-		// --- NITRO (barra espaciadora) ---
 		bool quiere_nitro = IsKeyDown(KEY_SPACE) && nitro > 0.0f;
 
 		float top = max_speed;
 
 		if (quiere_nitro)
 		{
-			top *= 1.6f;                       // más velocidad máxima
-			nitro -= 40.0f * GetFrameTime();   // gasta nitro
+			top *= 1.6f;
+			nitro -= 40.0f * GetFrameTime();
 			if (nitro < 0.0f) nitro = 0.0f;
 		}
 		else
 		{
-			nitro += 15.0f * GetFrameTime();   // recarga poco a poco
+			nitro += 15.0f * GetFrameTime();
 			if (nitro > 100.0f) nitro = 100.0f;
 		}
 
-		// Rozamiento natural del coche
 		float acceleration = -0.8f * forward_speed;
 
-		// Frenado y marcha atrás
 		if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
 		{
-			acceleration = b2Clamp(
-				(-2.0f - forward_speed) * 4.0f,
-				-16.0f, 6.0f);
+			acceleration = b2Clamp((-2.0f - forward_speed) * 4.0f, -16.0f, 6.0f);
 		}
-		// Aceleración
 		else if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
 		{
-			acceleration = b2Clamp(
-				(top - forward_speed) * 3.0f,
-				-10.0f, 10.0f);
+			acceleration = b2Clamp((top - forward_speed) * 3.0f, -10.0f, 10.0f);
 		}
 
-		// El freno de mano reduce la velocidad
 		if (handbrake)
 		{
 			acceleration -= b2Clamp(
@@ -195,7 +167,6 @@ public:
 			b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
 
 		float high_speed = 1.0f / (1.0f + speed / 5.0f);
-
 		float direction = forward_speed < 0.0f ? -1.0f : 1.0f;
 
 		if (handbrake) turn *= 1.25f;
@@ -207,13 +178,11 @@ public:
 			(target_turn - car_body->GetAngularVelocity()) * 8.0f,
 			-8.0f, 8.0f);
 
-		car_body->ApplyTorque(
-			car_body->GetInertia() * angular_acceleration, true);
+		car_body->ApplyTorque(car_body->GetInertia() * angular_acceleration, true);
 
-		// Fricción lateral / agarre
 		float grip = 6.0f;
-
 		if (handbrake) grip = 2.0f;
+		float side_acceleration = b2Clamp(-sideways_speed * 8.0f, -grip, grip);
 
 		float side_acceleration = b2Clamp(
 			-sideways_speed * 8.0f,
@@ -222,7 +191,7 @@ public:
 		car_body->ApplyForceToCenter(
 			(mass * side_acceleration) * right, true);
 
-		// Dibujar el coche
+		// Dibujar el coche (siempre con su textura normal)
 		int x, y;
 		body->GetPosition(x, y);
 
@@ -237,15 +206,14 @@ public:
 
 private:
 	Texture2D texture;
-	float max_speed = 7.0f; // m/s
-	float nitro = 100.0f;   // de 0 a 100
+	float max_speed = 7.0f;
+	float nitro = 100.0f;
 };
 
 
 class Rick : public PhysicEntity
 {
 public:
-	// Pivot 0, 0
 	static constexpr int rick_head[64] = {
 		14, 36, 42, 40, 40, 0, 75, 30, 88, 4, 94, 39, 111, 36,
 		104, 58, 107, 62, 117, 67, 109, 73, 110, 85, 106, 91,
@@ -255,10 +223,7 @@ public:
 	};
 
 	Rick(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
-		: PhysicEntity(physics->CreateChain(_x, _y, rick_head, 64))
-		, texture(_texture)
-	{
-
+		: PhysicEntity(physics->CreateChain(_x, _y, rick_head, 64)), texture(_texture) {
 	}
 
 	void Update() override
@@ -318,9 +283,7 @@ bool ModuleGame::Start()
 	car = LoadTexture("Assets/CAR.png");
 	SetTextureFilter(car, TEXTURE_FILTER_POINT);
 
-	// Cargamos la portada para el menu
 	portada = LoadTexture("Assets/portada.png");
-
 	bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
 	track = LoadTexture("Assets/circuito.png");
@@ -329,11 +292,14 @@ bool ModuleGame::Start()
 	player = new Car(App->physics, 108 * TRACK_SCALE, 270 * TRACK_SCALE, car);
 	entities.push_back(player);
 
+	// Sensor de meta
+	finish_sensor = App->physics->CreateRectangleSensor(108 * TRACK_SCALE, 330 * TRACK_SCALE, 30, 15);
+	finish_sensor->listener = this;
+
 	int x, y;
 	player->body->GetPosition(x, y);
 	App->renderer->camera2d.target = { (float)x, (float)y };
 
-	// Empezamos en el menu
 	state = MENU;
 
 	return ret;
@@ -342,7 +308,6 @@ bool ModuleGame::Start()
 
 update_status ModuleGame::PreUpdate()
 {
-	// Si estamos en el menu, no movemos la camara
 	if (state == MENU)
 	{
 		return UPDATE_CONTINUE;
@@ -379,11 +344,13 @@ bool ModuleGame::CleanUp()
 	LOG("Unloading Intro scene");
 
 	DestroyAllEntities();
-
 	player = NULL;
 
 	App->physics->DestroyBody(sensor);
 	sensor = NULL;
+
+	App->physics->DestroyBody(finish_sensor);
+	finish_sensor = NULL;
 
 	App->physics->DestroyBody(walls);
 	walls = NULL;
@@ -404,13 +371,8 @@ bool ModuleGame::CleanUp()
 
 update_status ModuleGame::Update()
 {
-	// Si estamos en el menu, no hacemos la logica del juego
-	if (state == MENU)
-	{
-		return UPDATE_CONTINUE;
-	}
+	if (state == MENU) return UPDATE_CONTINUE;
 
-	// --- JUEGO ---
 	DrawTextureEx(track, Vector2{ 0.0f, 0.0f }, 0.0f, (float)TRACK_SCALE, WHITE);
 
 	for (PhysBody* body : bodies_to_destroy)
@@ -438,6 +400,8 @@ update_status ModuleGame::Update()
 			{
 				race_started = true;
 				race_time = 0.0f;
+				current_lap = 0;
+				can_count_lap = false;
 			}
 		}
 
@@ -445,15 +409,12 @@ update_status ModuleGame::Update()
 		{
 			race_time += GetFrameTime();
 
-			if (race_time >= race_limit)
-			{
-				race_finished = true;
+			int car_x, car_y;
+			player->body->GetPosition(car_x, car_y);
 
-				if (!has_best || race_time < best_time)
-				{
-					best_time = race_time;
-					has_best = true;
-				}
+			if (car_y < 300 * TRACK_SCALE)
+			{
+				can_count_lap = true;
 			}
 		}
 
@@ -588,24 +549,22 @@ void ModuleGame::ResetRace()
 	race_started = false;
 	race_finished = false;
 	race_time = 0.0f;
+	current_lap = 0;
+	can_count_lap = false;
 }
 
-// HUD con barra de NITRO, tiempos y MENU principal
 void ModuleGame::DrawHUD()
 {
-	// --- DIBUJAR MENU EN PANTALLA COMPLETA ---
 	if (state == MENU)
 	{
-		// Dibujar la imagen de portada estirada a toda la pantalla
 		Rectangle src = { 0.0f, 0.0f, (float)portada.width, (float)portada.height };
 		Rectangle dst = { 0.0f, 0.0f, (float)SCREEN_WIDTH, (float)SCREEN_HEIGHT };
 		DrawTexturePro(portada, src, dst, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
 
-		// --- BOTON PLAY ---
 		int btn_w = 240;
 		int btn_h = 60;
 		int btn_x = (SCREEN_WIDTH / 2) - (btn_w / 2);
-		int btn_y = (SCREEN_HEIGHT / 2) - (btn_h / 2) - 40; // un poco más arriba
+		int btn_y = (SCREEN_HEIGHT / 2) - (btn_h / 2) - 40;
 
 		bool hover_play = (GetMouseX() >= btn_x && GetMouseX() <= btn_x + btn_w &&
 			GetMouseY() >= btn_y && GetMouseY() <= btn_y + btn_h);
@@ -614,9 +573,8 @@ void ModuleGame::DrawHUD()
 		DrawRectangleLines(btn_x, btn_y, btn_w, btn_h, WHITE);
 		DrawText("PLAY", btn_x + 80, btn_y + 18, 30, WHITE);
 
-		// --- BOTON EXIT ---
 		int exit_x = btn_x;
-		int exit_y = btn_y + btn_h + 20; // debajo del PLAY
+		int exit_y = btn_y + btn_h + 20;
 
 		bool hover_exit = (GetMouseX() >= exit_x && GetMouseX() <= exit_x + btn_w &&
 			GetMouseY() >= exit_y && GetMouseY() <= exit_y + btn_h);
@@ -625,17 +583,17 @@ void ModuleGame::DrawHUD()
 		DrawRectangleLines(exit_x, exit_y, btn_w, btn_h, WHITE);
 		DrawText("EXIT", exit_x + 85, exit_y + 18, 30, WHITE);
 
-		// Si hace clic en PLAY o pulsa ENTER/SPACE, empezar el juego
 		if ((hover_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
 		{
 			state = PLAYING;
 			race_started = false;
 			race_finished = false;
 			race_time = 0.0f;
+			current_lap = 0;
+			can_count_lap = false;
 			App->audio->PlayFx(bonus_fx);
 		}
 
-		// Si hace clic en EXIT, cerrar el juego
 		if (hover_exit && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
 		{
 			exit(0);
@@ -643,6 +601,7 @@ void ModuleGame::DrawHUD()
 
 		return;
 	}
+
 	if (player == NULL) return;
 
 	// Barra de nitro
@@ -652,19 +611,22 @@ void ModuleGame::DrawHUD()
 	DrawRectangleLines(20, 20, 200, 20, BLACK);
 	DrawText("NITRO", 25, 45, 20, WHITE);
 
-	// Tiempos
+	// Tiempos y vueltas
 	char timeText[64];
 	sprintf_s(timeText, "TIME: %.2f", race_time);
 	DrawText(timeText, 20, 80, 20, WHITE);
+
+	char lapText[64];
+	sprintf_s(lapText, "Vueltas: %d / %d", current_lap, total_laps);
+	DrawText(lapText, 20, 105, 20, WHITE);
 
 	if (has_best)
 	{
 		char bestText[64];
 		sprintf_s(bestText, "BEST: %.2f", best_time);
-		DrawText(bestText, 20, 105, 20, WHITE);
+		DrawText(bestText, 20, 130, 20, WHITE);
 	}
 
-	// Mensajes de inicio / fin
 	if (!race_started && !race_finished)
 	{
 		DrawText("PRESS W/A/S/D OR ARROWS TO START", 200, 200, 20, YELLOW);
