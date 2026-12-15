@@ -709,3 +709,7 @@ void ModuleGame::DestroyAllEntities()
 
 	bodies_to_destroy.clear();
 }
+void ModuleGame::DrawHUD()
+{
+	// Aquí irá el texto/interfaz del HUD en el siguiente paso de tu guía
+}

@@ -67,17 +67,25 @@ update_status ModuleRender::Update()
 }
 
 // PostUpdate present buffer to screen
+
 update_status ModuleRender::PostUpdate()
+
 {
-    //Lo dejamos fijos 
-    EndMode3D;
-    // Draw everything in our batch!
-    DrawFPS(10, 10);
+    //Lo dejamos fijos
+
+    EndMode2D();
+    // HUD en coordenadas de pantalla (la camara ya esta desactivada)
+
+    App->scene_intro->DrawHUD();
+
 
     EndDrawing();
 
-	return UPDATE_CONTINUE;
+
+    return UPDATE_CONTINUE;
+
 }
+
 
 // Called before quitting
 bool ModuleRender::CleanUp()

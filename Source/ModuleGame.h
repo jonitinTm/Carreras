@@ -17,7 +17,7 @@ class ModuleGame : public Module
 public:
 	ModuleGame(Application* app, bool start_enabled = true);
 	~ModuleGame();
-
+	void DrawHUD();
 	bool Start();
 //Aqui sera donde moveremos la camara, por eso queremos que se actualize
 	update_status PreUpdate();
