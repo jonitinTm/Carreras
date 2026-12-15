@@ -196,17 +196,28 @@ public:
 		//El freno de mano reduce la velocidad
 		if (handbrake)
 		{
-			acceleration -= b2Clamp(forward_speed * 2.0f, -4.0f, 4.0f);
+			acceleration -= b2Clamp(
+				forward_speed * 2.0f, -4.0f, 4.0f);
 		}
 
-		car_body->ApplyForceToCenter((mass * acceleration) * forward, true);
+		//Para no atorpecer UwU o algo ns lo que diga el jonatan
+		car_body->ApplyForceToCenter(
+			(mass * acceleration) * forward, true);
+
+		//-UWU End C
+
+		//Nuestro giro (Uwu Giro) -C
 
 		float turn = 0.0f;
 
 		if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) turn = -1.0f;
 		if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) turn = 1.0f;
 
-		float low_speed = b2Clamp(b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
+		//Evitamos girar estando parados
+		float low_speed = b2Clamp(
+			b2Abs(forward_speed) / 2.0f, 0.0f, 1.0f);
+
+		//A mayor velocidad, mas dificil girar
 		float high_speed = 1.0f / (1.0f + speed / 5.0f);
 
 		//Invertimos el giro en marcha atras
@@ -215,15 +226,44 @@ public:
 		//El freno de mano facilita la rotacion
 		if (handbrake) turn *= 1.25f;
 
-		float target_turn = turn * 3.0f * low_speed * high_speed * direction;
-		float angular_acceleration = b2Clamp((target_turn - car_body->GetAngularVelocity()) * 8.0f, -8.0f, 8.0f);
+		//Velocidad angular deseada
+		float target_turn =
+			turn * 3.0f * low_speed * high_speed * direction;
 
-		car_body->ApplyTorque(car_body->GetInertia() * angular_acceleration, true);
+		//Aplicamos el giro progresivamente
+		float angular_acceleration = b2Clamp(
+			(target_turn - car_body->GetAngularVelocity()) * 8.0f,
+			-8.0f, 8.0f);
 
+		//Aplicamos torque al coche Uwu soy el jonatan o algo
+		car_body->ApplyTorque(
+			car_body->GetInertia() * angular_acceleration, true);
+		//Se divide entre max_speed para que parado no se mueva
+
+		// End-C
+
+
+		//Realismo para mirar y moverse hacia nuestro morro
+		//Starto of the C hohoho		
 		float grip = 6.0f;
+
+		//Perdemos agarre al utilizar el freno de mano
 		if (handbrake) grip = 2.0f;
 
-		car_body->ApplyForceToCenter((mass * side_acceleration) * right, true);
+		//Fuerza que se opone al derrape
+		float side_acceleration = b2Clamp(
+			-sideways_speed * 8.0f,
+			-grip, grip);
+
+		//Aplicamos la friccion lateral
+		car_body->ApplyForceToCenter(
+			(mass * side_acceleration) * right, true);
+		// -C
+
+
+
+
+		//Queremos que nos dibuje nustro coche
 
 		int x, y;
 
@@ -276,11 +316,38 @@ class Rick : public PhysicEntity
 public:
 	// Pivot 0, 0
 	static constexpr int rick_head[64] = {
-		14, 36, 42, 40, 40, 0, 75, 30, 88, 4, 94, 39, 111, 36,
-		104, 58, 107, 62, 117, 67, 109, 73, 110, 85, 106, 91,
-		109, 99, 103, 104, 100, 115, 106, 121, 103, 125, 98, 126,
-		95, 137, 83, 147, 67, 147, 53, 140, 46, 132, 34, 136,
-		38, 126, 23, 123, 30, 114, 10, 102, 29, 90, 0, 75, 30, 62
+		14, 36,
+		42, 40,
+		40, 0,
+		75, 30,
+		88, 4,
+		94, 39,
+		111, 36,
+		104, 58,
+		107, 62,
+		117, 67,
+		109, 73,
+		110, 85,
+		106, 91,
+		109, 99,
+		103, 104,
+		100, 115,
+		106, 121,
+		103, 125,
+		98, 126,
+		95, 137,
+		83, 147,
+		67, 147,
+		53, 140,
+		46, 132,
+		34, 136,
+		38, 126,
+		23, 123,
+		30, 114,
+		10, 102,
+		29, 90,
+		0, 75,
+		30, 62
 	};
 
 	Rick(ModulePhysics* physics, int _x, int _y, Texture2D _texture)
