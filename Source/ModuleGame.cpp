@@ -410,6 +410,22 @@ update_status ModuleGame::Update()
 	}
 	bodies_to_destroy.clear();
 
+	if (race_started && !race_finished)
+	{
+		race_time += GetFrameTime();
+
+		if (race_time >= race_limit)
+		{
+			race_finished = true;
+
+			// Guardar mejor tiempo de la sesion
+			if (!has_best || race_time < best_time)
+			{
+				best_time = race_time;
+				has_best = true;
+			}
+		}
+	}
 	if (IsKeyPressed(KEY_R))
 	{
 		ray_on = !ray_on;
@@ -438,7 +454,18 @@ update_status ModuleGame::Update()
 	{
 		entities.push_back(new Car(App->physics, GetMouseX(), GetMouseY(), car));
 	}
+	if (race_finished && IsKeyPressed(KEY_ENTER))
+	{
+		ResetRace();
 
+		// Reiniciar posicion del coche (opcional pero recomendado)
+		if (player != NULL)
+		{
+			player->body->body->SetTransform(b2Vec2(PIXEL_TO_METERS(108 * TRACK_SCALE), PIXEL_TO_METERS(270 * TRACK_SCALE)), 0.0f);
+			player->body->body->SetLinearVelocity(b2Vec2(0.0f, 0.0f));
+			player->body->body->SetAngularVelocity(0.0f);
+		}
+	}
 	if (IsKeyPressed(KEY_BACKSPACE))
 	{
 		DestroyAllEntities();
@@ -518,18 +545,20 @@ void ModuleGame::DestroyAllEntities()
 
 	bodies_to_destroy.clear();
 }
-
+void ModuleGame::ResetRace()
+{
+	race_started = false;
+	race_finished = false;
+	race_time = 0.0f;
+}
 // HUD con barra de NITRO
 void ModuleGame::DrawHUD()
 {
 	if (player == NULL) return;
 
 	DrawRectangle(20, 20, 200, 20, DARKGRAY);
-
 	float valor = player->GetNitro();
 	DrawRectangle(20, 20, (int)(200 * (valor / 100.0f)), 20, SKYBLUE);
-
 	DrawRectangleLines(20, 20, 200, 20, BLACK);
-
 	DrawText("NITRO", 25, 45, 20, WHITE);
 }
