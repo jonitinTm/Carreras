@@ -616,8 +616,19 @@ void ModuleGame::DrawHUD()
 		DrawRectangleLines(btn_x, btn_y, btn_w, btn_h, WHITE);
 		DrawText("PLAY", btn_x + 80, btn_y + 18, 30, WHITE);
 
-		// Si hace clic o pulsa ENTER/SPACE, empezar el juego
-		if ((hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+		// --- BOTON EXIT ---
+		int exit_x = btn_x;
+		int exit_y = btn_y + btn_h + 20; // debajo del PLAY
+
+		bool hover_exit = (GetMouseX() >= exit_x && GetMouseX() <= exit_x + btn_w &&
+			GetMouseY() >= exit_y && GetMouseY() <= exit_y + btn_h);
+
+		DrawRectangle(exit_x, exit_y, btn_w, btn_h, hover_exit ? RED : DARKGRAY);
+		DrawRectangleLines(exit_x, exit_y, btn_w, btn_h, WHITE);
+		DrawText("EXIT", exit_x + 85, exit_y + 18, 30, WHITE);
+
+		// Si hace clic en PLAY o pulsa ENTER/SPACE, empezar el juego
+		if ((hover_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
 		{
 			state = PLAYING;
 			race_started = false;
