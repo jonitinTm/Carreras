@@ -601,18 +601,16 @@ void ModuleGame::DrawHUD()
 		Rectangle dst = { 0.0f, 0.0f, (float)SCREEN_WIDTH, (float)SCREEN_HEIGHT };
 		DrawTexturePro(portada, src, dst, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
 
-		// Rectangulo del boton en el centro
+		// --- BOTON PLAY ---
 		int btn_w = 240;
 		int btn_h = 60;
 		int btn_x = (SCREEN_WIDTH / 2) - (btn_w / 2);
-		int btn_y = (SCREEN_HEIGHT / 2) - (btn_h / 2);
+		int btn_y = (SCREEN_HEIGHT / 2) - (btn_h / 2) - 40; // un poco más arriba
 
-		// Comprobar si el raton esta encima del boton
-		bool hover = (GetMouseX() >= btn_x && GetMouseX() <= btn_x + btn_w &&
+		bool hover_play = (GetMouseX() >= btn_x && GetMouseX() <= btn_x + btn_w &&
 			GetMouseY() >= btn_y && GetMouseY() <= btn_y + btn_h);
 
-		// Dibujar boton
-		DrawRectangle(btn_x, btn_y, btn_w, btn_h, hover ? RED : DARKGRAY);
+		DrawRectangle(btn_x, btn_y, btn_w, btn_h, hover_play ? RED : DARKGRAY);
 		DrawRectangleLines(btn_x, btn_y, btn_w, btn_h, WHITE);
 		DrawText("PLAY", btn_x + 80, btn_y + 18, 30, WHITE);
 
@@ -640,6 +638,8 @@ void ModuleGame::DrawHUD()
 		return; // No dibujar el HUD del juego
 	}
 
+		return;
+	}
 	if (player == NULL) return;
 
 	// Barra de nitro
