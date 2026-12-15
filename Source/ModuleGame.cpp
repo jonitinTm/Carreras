@@ -318,6 +318,9 @@ bool ModuleGame::Start()
 	car = LoadTexture("Assets/CAR.png");
 	SetTextureFilter(car, TEXTURE_FILTER_POINT);
 
+	// Cargamos la portada para el menu
+	portada = LoadTexture("Assets/portada.png");
+
 	bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
 	track = LoadTexture("Assets/circuito.png");
@@ -330,12 +333,21 @@ bool ModuleGame::Start()
 	player->body->GetPosition(x, y);
 	App->renderer->camera2d.target = { (float)x, (float)y };
 
+	// Empezamos en el menu
+	state = MENU;
+
 	return ret;
 }
 
 
 update_status ModuleGame::PreUpdate()
 {
+	// Si estamos en el menu, no movemos la camara
+	if (state == MENU)
+	{
+		return UPDATE_CONTINUE;
+	}
+
 	if (player == NULL)
 	{
 		return UPDATE_CONTINUE;
@@ -384,6 +396,7 @@ bool ModuleGame::CleanUp()
 	UnloadTexture(rick);
 	UnloadTexture(car);
 	UnloadTexture(track);
+	UnloadTexture(portada);
 
 	return true;
 }
@@ -391,6 +404,13 @@ bool ModuleGame::CleanUp()
 
 update_status ModuleGame::Update()
 {
+	// Si estamos en el menu, no hacemos la logica del juego
+	if (state == MENU)
+	{
+		return UPDATE_CONTINUE;
+	}
+
+	// --- JUEGO ---
 	DrawTextureEx(track, Vector2{ 0.0f, 0.0f }, 0.0f, (float)TRACK_SCALE, WHITE);
 
 	for (PhysBody* body : bodies_to_destroy)
