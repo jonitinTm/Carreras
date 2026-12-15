@@ -30,8 +30,6 @@ public:
 	// Aqui sera donde moveremos la camara
 	update_status PreUpdate();
 	update_status Update();
-	void ResetRace();
-
 	bool CleanUp();
 
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
