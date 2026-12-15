@@ -94,16 +94,47 @@ unsigned int ModuleAudio::LoadFx(const char* path)
 }
 
 // Play WAV
-bool ModuleAudio::PlayFx(unsigned int id, int repeat)
+unsigned int ModuleAudio::LoadFx(const char* path)
+
 {
+
 	if (IsEnabled() == false)
+
+		return 0;
+
+
+	unsigned int ret = 0;
+
+
+	if (fx_count >= MAX_SOUNDS)
+
+		return 0;
+
+
+	Sound sound = LoadSound(path);
+
+
+	if (sound.stream.buffer == NULL)
+
 	{
-		return false;
+
+		LOG("Cannot load sound: %s", path);
+
 	}
 
-	bool ret = false;
+	else
 
-	if(id < fx_count) PlaySound(fx[id]);
+	{
+
+		fx[fx_count] = sound;
+
+		fx_count++;
+
+		ret = fx_count; // devuelve 1, 2, 3...
+
+	}
+
 
 	return ret;
+
 }
