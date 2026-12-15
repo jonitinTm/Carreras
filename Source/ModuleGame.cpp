@@ -409,6 +409,19 @@ update_status ModuleGame::Update()
 		}
 	}
 	bodies_to_destroy.clear();
+	// --- LOGICA DE CARRERA ---
+	if (!race_started && !race_finished)
+	{
+		// La carrera empieza en cuanto el jugador pisa una tecla de movimiento
+		if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W) ||
+			IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S) ||
+			IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) ||
+			IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+		{
+			race_started = true;
+			race_time = 0.0f;
+		}
+	}
 
 	if (race_started && !race_finished)
 	{
@@ -556,9 +569,39 @@ void ModuleGame::DrawHUD()
 {
 	if (player == NULL) return;
 
+	// Barra de nitro (lo que ya tenias)
 	DrawRectangle(20, 20, 200, 20, DARKGRAY);
 	float valor = player->GetNitro();
 	DrawRectangle(20, 20, (int)(200 * (valor / 100.0f)), 20, SKYBLUE);
 	DrawRectangleLines(20, 20, 200, 20, BLACK);
 	DrawText("NITRO", 25, 45, 20, WHITE);
+
+	// --- TIEMPOS ---
+	char timeText[64];
+	sprintf_s(timeText, "TIME: %.2f", race_time);
+	DrawText(timeText, 20, 80, 20, WHITE);
+
+	if (has_best)
+	{
+		char bestText[64];
+		sprintf_s(bestText, "BEST: %.2f", best_time);
+		DrawText(bestText, 20, 105, 20, WHITE);
+	}
+
+	// --- MENSAJE DE INICIO / FIN ---
+	if (!race_started && !race_finished)
+	{
+		DrawText("PRESS W/A/S/D OR ARROWS TO START", 200, 200, 20, YELLOW);
+	}
+
+	if (race_finished)
+	{
+		DrawText("FINISHED!", 300, 180, 30, RED);
+
+		char finalText[64];
+		sprintf_s(finalText, "TIME: %.2f", race_time);
+		DrawText(finalText, 300, 220, 20, WHITE);
+
+		DrawText("PRESS ENTER TO RESTART", 250, 260, 20, WHITE);
+	}
 }
