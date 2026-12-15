@@ -12,10 +12,11 @@ ModulePhysics::ModulePhysics(Application* app, bool start_enabled) : Module(app,
 	world = NULL;
 	ground = NULL;
 	mouse_joint = NULL;
-	debug = true;
+	debug = false;
 
 	static_friction = 0.0f;
 	dynamic_friction = 0.0f;
+
 }
 
 // Destructor
