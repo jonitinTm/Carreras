@@ -427,32 +427,48 @@ update_status ModuleGame::Update()
 	bodies_to_destroy.clear();
 
 	// --- LOGICA DE CARRERA ---
-	if (!race_started && !race_finished)
+	if (player != NULL)
 	{
-		// La carrera empieza en cuanto el jugador pisa una tecla de movimiento
-		if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W) ||
-			IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S) ||
-			IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) ||
-			IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+		if (!race_started && !race_finished)
 		{
-			race_started = true;
-			race_time = 0.0f;
+			if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W) ||
+				IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S) ||
+				IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A) ||
+				IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+			{
+				race_started = true;
+				race_time = 0.0f;
+			}
 		}
 
-	if (race_started && !race_finished)
-	{
-		race_time += GetFrameTime();
-
-		if (race_time >= race_limit)
+		if (race_started && !race_finished)
 		{
-			race_finished = true;
+			race_time += GetFrameTime();
 
-			// Guardar mejor tiempo de la sesion
-			if (!has_best || race_time < best_time)
+			if (race_time >= race_limit)
 			{
-				best_time = race_time;
-				has_best = true;
+				race_finished = true;
+
+				if (!has_best || race_time < best_time)
+				{
+					best_time = race_time;
+					has_best = true;
+				}
 			}
+		}
+
+		if (race_finished && IsKeyPressed(KEY_ENTER))
+		{
+			ResetRace();
+
+			player->body->body->SetTransform(
+				b2Vec2(PIXEL_TO_METERS(108 * TRACK_SCALE), PIXEL_TO_METERS(270 * TRACK_SCALE)), 0.0f);
+			player->body->body->SetLinearVelocity(b2Vec2(0.0f, 0.0f));
+			player->body->body->SetAngularVelocity(0.0f);
+
+			int cx, cy;
+			player->body->GetPosition(cx, cy);
+			App->renderer->camera2d.target = { (float)cx, (float)cy };
 		}
 	}
 
