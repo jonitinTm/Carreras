@@ -71,70 +71,76 @@ bool ModuleAudio::PlayMusic(const char* path, float fade_time)
 }
 
 // Load WAV
+
 unsigned int ModuleAudio::LoadFx(const char* path)
+
 {
-	if(IsEnabled() == false)
-		return 0;
 
-	unsigned int ret = 0;
+    if (IsEnabled() == false)
 
-	Sound sound = LoadSound(path);
+        return 0;
 
-	if(sound.stream.buffer == NULL)
-	{
-		LOG("Cannot load sound: %s", path);
-	}
-	else
-	{
-        fx[fx_count++] = sound;
-		ret = fx_count;
-	}
 
-	return ret;
+    unsigned int ret = 0;
+
+
+    if (fx_count >= MAX_SOUNDS)
+
+        return 0;
+
+
+    Sound sound = LoadSound(path);
+
+
+    if (sound.stream.buffer == NULL)
+
+    {
+
+        LOG("Cannot load sound: %s", path);
+
+    }
+
+    else
+
+    {
+
+        fx[fx_count] = sound;
+
+        fx_count++;
+
+        ret = fx_count; // devuelve 1, 2, 3...
+
+    }
+
+
+    return ret;
+
 }
 
-// Play WAV
-unsigned int ModuleAudio::LoadFx(const char* path)
+
+bool ModuleAudio::PlayFx(unsigned int id, int repeat)
 
 {
 
-	if (IsEnabled() == false)
+    if (IsEnabled() == false)
 
-		return 0;
-
-
-	unsigned int ret = 0;
+        return false;
 
 
-	if (fx_count >= MAX_SOUNDS)
-
-		return 0;
+    bool ret = false;
 
 
-	Sound sound = LoadSound(path);
+    if (id > 0 && id <= fx_count)
+
+    {
+
+        PlaySound(fx[id - 1]);
+
+        ret = true;
+
+    }
 
 
-	if (sound.stream.buffer == NULL)
-
-	{
-
-		LOG("Cannot load sound: %s", path);
-
-	}
-
-	else
-
-	{
-
-		fx[fx_count] = sound;
-
-		fx_count++;
-
-		ret = fx_count; // devuelve 1, 2, 3...
-
-	}
-
-
-	return ret;
+    return ret;
 
 }
