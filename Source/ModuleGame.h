@@ -15,6 +15,12 @@ class Car;
 class ModuleGame : public Module
 {
 public:
+	bool race_started = false;
+	bool race_finished = false;
+	float race_time = 0.0f;
+	float race_limit = 60.0f;
+	float best_time = 0.0f;
+	bool has_best = false;
 	ModuleGame(Application* app, bool start_enabled = true);
 	~ModuleGame();
 	void DrawHUD();
@@ -24,7 +30,7 @@ public:
 
 
 	update_status Update();
-
+	void ResetRace();
 
 	bool CleanUp();
 
