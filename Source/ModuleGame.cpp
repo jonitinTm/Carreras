@@ -45,7 +45,6 @@ protected:
 public:
 	virtual ~PhysicEntity() = default;
 
-	// Draw the entity at the position of its body
 	virtual void Update() = 0;
 
 public:
@@ -67,10 +66,8 @@ public:
 		int x, y;
 		body->GetPosition(x, y);
 
-		// Red when the mouse is inside the body
 		Color tint = body->Contains(GetMouseX(), GetMouseY()) ? RED : WHITE;
 
-		// Box2D positions are the center of the body: draw the texture around its center
 		Rectangle source = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
 		Rectangle dest = { (float)x, (float)y, (float)texture.width, (float)texture.height };
 		Vector2 origin = { (float)texture.width / 2.0f, (float)texture.height / 2.0f };
@@ -107,7 +104,6 @@ public:
 private:
 	Texture2D texture;
 };
-
 
 
 // NUEVO: clase Car con NITRO
@@ -409,6 +405,7 @@ update_status ModuleGame::Update()
 		}
 	}
 	bodies_to_destroy.clear();
+
 	// --- LOGICA DE CARRERA ---
 	if (!race_started && !race_finished)
 	{
@@ -421,7 +418,6 @@ update_status ModuleGame::Update()
 			race_started = true;
 			race_time = 0.0f;
 		}
-	}
 
 	if (race_started && !race_finished)
 	{
@@ -439,6 +435,7 @@ update_status ModuleGame::Update()
 			}
 		}
 	}
+
 	if (IsKeyPressed(KEY_R))
 	{
 		ray_on = !ray_on;
@@ -467,18 +464,7 @@ update_status ModuleGame::Update()
 	{
 		entities.push_back(new Car(App->physics, GetMouseX(), GetMouseY(), car));
 	}
-	if (race_finished && IsKeyPressed(KEY_ENTER))
-	{
-		ResetRace();
 
-		// Reiniciar posicion del coche (opcional pero recomendado)
-		if (player != NULL)
-		{
-			player->body->body->SetTransform(b2Vec2(PIXEL_TO_METERS(108 * TRACK_SCALE), PIXEL_TO_METERS(270 * TRACK_SCALE)), 0.0f);
-			player->body->body->SetLinearVelocity(b2Vec2(0.0f, 0.0f));
-			player->body->body->SetAngularVelocity(0.0f);
-		}
-	}
 	if (IsKeyPressed(KEY_BACKSPACE))
 	{
 		DestroyAllEntities();
@@ -557,26 +543,66 @@ void ModuleGame::DestroyAllEntities()
 	entities.clear();
 
 	bodies_to_destroy.clear();
+
+	player = NULL;
 }
+
 void ModuleGame::ResetRace()
 {
 	race_started = false;
 	race_finished = false;
 	race_time = 0.0f;
 }
-// HUD con barra de NITRO
+
+// HUD con barra de NITRO, tiempos y MENU principal
 void ModuleGame::DrawHUD()
 {
+	// --- DIBUJAR MENU EN PANTALLA COMPLETA ---
+	if (state == MENU)
+	{
+		// Dibujar la imagen de portada estirada a toda la pantalla
+		Rectangle src = { 0.0f, 0.0f, (float)portada.width, (float)portada.height };
+		Rectangle dst = { 0.0f, 0.0f, (float)SCREEN_WIDTH, (float)SCREEN_HEIGHT };
+		DrawTexturePro(portada, src, dst, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+
+		// Rectangulo del boton en el centro
+		int btn_w = 240;
+		int btn_h = 60;
+		int btn_x = (SCREEN_WIDTH / 2) - (btn_w / 2);
+		int btn_y = (SCREEN_HEIGHT / 2) - (btn_h / 2);
+
+		// Comprobar si el raton esta encima del boton
+		bool hover = (GetMouseX() >= btn_x && GetMouseX() <= btn_x + btn_w &&
+			GetMouseY() >= btn_y && GetMouseY() <= btn_y + btn_h);
+
+		// Dibujar boton
+		DrawRectangle(btn_x, btn_y, btn_w, btn_h, hover ? RED : DARKGRAY);
+		DrawRectangleLines(btn_x, btn_y, btn_w, btn_h, WHITE);
+		DrawText("PLAY", btn_x + 80, btn_y + 18, 30, WHITE);
+
+		// Si hace clic o pulsa ENTER/SPACE, empezar el juego
+		if ((hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+		{
+			state = PLAYING;
+			race_started = false;
+			race_finished = false;
+			race_time = 0.0f;
+			App->audio->PlayFx(bonus_fx);
+		}
+
+		return; // No dibujar el HUD del juego
+	}
+
 	if (player == NULL) return;
 
-	// Barra de nitro (lo que ya tenias)
+	// Barra de nitro
 	DrawRectangle(20, 20, 200, 20, DARKGRAY);
 	float valor = player->GetNitro();
 	DrawRectangle(20, 20, (int)(200 * (valor / 100.0f)), 20, SKYBLUE);
 	DrawRectangleLines(20, 20, 200, 20, BLACK);
 	DrawText("NITRO", 25, 45, 20, WHITE);
 
-	// --- TIEMPOS ---
+	// Tiempos
 	char timeText[64];
 	sprintf_s(timeText, "TIME: %.2f", race_time);
 	DrawText(timeText, 20, 80, 20, WHITE);
@@ -588,7 +614,7 @@ void ModuleGame::DrawHUD()
 		DrawText(bestText, 20, 105, 20, WHITE);
 	}
 
-	// --- MENSAJE DE INICIO / FIN ---
+	// Mensajes de inicio / fin
 	if (!race_started && !race_finished)
 	{
 		DrawText("PRESS W/A/S/D OR ARROWS TO START", 200, 200, 20, YELLOW);
