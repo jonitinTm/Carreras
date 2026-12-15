@@ -635,8 +635,11 @@ void ModuleGame::DrawHUD()
 			App->audio->PlayFx(bonus_fx);
 		}
 
-		return; // No dibujar el HUD del juego
-	}
+		// Si hace clic en EXIT, cerrar el juego
+		if (hover_exit && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+		{
+			exit(0);
+		}
 
 		return;
 	}
