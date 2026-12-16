@@ -417,49 +417,82 @@ bool ModuleGame::Start()
 	return true;
 }
 
-//Look in the project folder even when the exe is in a build folder
-static std::string RaceAudioPath(const char* name)
+//Buscar los sonidos en la carpeta del juego y del proyecto
+static unsigned char* LoadRaceFile(const char* name, int& size)
 {
-    std::string relative = std::string("Assets/LocalAudio/") + name;
-    if (FileExists(relative.c_str())) return relative;
-    std::string folder = GetApplicationDirectory();
-    for (int i = 0; i < 6; i++) {
-        std::string path = folder + "/" + relative;
-        if (FileExists(path.c_str())) return path;
-        folder += "/..";
-    }
-    TraceLog(LOG_WARNING, "Race audio missing: %s", relative.c_str());
-    return relative;
+	std::string relative = std::string("Assets/LocalAudio/") + name;
+	std::string source = __FILE__;
+	size_t slash = source.find_last_of("/\\");
+	std::string folders[] = {
+		GetWorkingDirectory(),
+		GetApplicationDirectory(),
+		slash != std::string::npos ? source.substr(0, slash) + "/.." : "."
+	};
+
+	for (int i = 0; i < 3; i++)
+	{
+		std::string folder = folders[i];
+		for (int j = 0; j < 6; j++)
+		{
+			std::string path = folder + "/" + relative;
+			if (FileExists(path.c_str()))
+			{
+				unsigned char* data = LoadFileData(path.c_str(), &size);
+				if (data && size > 0) return data;
+				if (data) UnloadFileData(data);
+			}
+			folder += "/..";
+		}
+	}
+	TraceLog(LOG_WARNING, "Race audio V4 missing: %s", name);
+	size = 0;
+	return NULL;
 }
 
 static Sound LoadRaceSound(const char* name, float volume)
 {
-    std::string path = RaceAudioPath(name);
-    Sound sound = LoadSound(path.c_str());
-    if (IsSoundReady(sound)) SetSoundVolume(sound, volume);
-    else TraceLog(LOG_WARNING, "Cannot load sound: %s", path.c_str());
-    return sound;
+	int size = 0;
+	unsigned char* data = LoadRaceFile(name, size);
+	if (!data) return {};
+	Wave wave = LoadWaveFromMemory(".wav", data, size);
+	UnloadFileData(data);
+	Sound sound = LoadSoundFromWave(wave);
+	UnloadWave(wave);
+	if (IsSoundReady(sound)) SetSoundVolume(sound, volume);
+	else TraceLog(LOG_WARNING, "Race audio V4 cannot decode: %s", name);
+	return sound;
 }
 
-static Music LoadRaceLoop(const char* name)
+static Music LoadRaceLoop(const char* name, unsigned char*& data, float volume)
 {
-    std::string path = RaceAudioPath(name);
-    Music music = LoadMusicStream(path.c_str());
-    music.looping = true;
-    if (!IsMusicReady(music)) TraceLog(LOG_WARNING, "Cannot load loop: %s", path.c_str());
-    return music;
+	int size = 0;
+	data = LoadRaceFile(name, size);
+	if (!data) return {};
+	//Mantener el wav en memoria mientras se reproduce
+	Music music = LoadMusicStreamFromMemory(".wav", data, size);
+	music.looping = true;
+	if (IsMusicReady(music) && music.stream.buffer)
+	{
+		SetMusicVolume(music, volume);
+		return music;
+	}
+	if (music.ctxData) UnloadMusicStream(music);
+	TraceLog(LOG_WARNING, "Race audio V4 cannot stream: %s", name);
+	UnloadFileData(data);
+	data = NULL;
+	return {};
 }
 
 void ModuleGame::LoadRaceAudio()
 {
-    countdown_fx = LoadRaceSound("countdown.wav", 0.8f);
-    go_fx = LoadRaceSound("go.wav", 0.8f);
-    finish_fx = LoadRaceSound("finish.wav", 0.8f);
-    impact_small = LoadRaceSound("impact_small.wav", 0.65f);
-    impact_big = LoadRaceSound("impact_big.wav", 0.8f);
-    engine = LoadRaceLoop("engine.wav");
-    ambience = LoadRaceLoop("ambience.wav");
-    tire = LoadRaceLoop("tire.wav");
+	countdown_fx = LoadRaceSound("countdown.wav", 0.8f);
+	go_fx = LoadRaceSound("go.wav", 0.8f);
+	finish_fx = LoadRaceSound("finish.wav", 0.8f);
+	impact_small = LoadRaceSound("impact_small.wav", 0.65f);
+	impact_big = LoadRaceSound("impact_big.wav", 0.8f);
+	engine = LoadRaceLoop("engine.wav", loop_data[0], 0.45f);
+	ambience = LoadRaceLoop("ambience.wav", loop_data[1], 0.55f);
+	tire = LoadRaceLoop("tire.wav", loop_data[2], 0.0f);
 }
 
 void ModuleGame::StopRaceAudio()
@@ -551,8 +584,14 @@ void ModuleGame::ResetRace()
 	tire_volume = 0.0f;
 	if (state == PLAYING)
 	{
-		if (IsMusicReady(engine)) PlayMusicStream(engine);
+		if (IsMusicReady(engine))
+		{
+			SetMusicPitch(engine, engine_pitch);
+			SetMusicVolume(engine, 0.45f);
+			PlayMusicStream(engine);
+		}
 		if (IsMusicReady(ambience)) PlayMusicStream(ambience);
+		if (IsMusicReady(tire)) SetMusicVolume(tire, 0.0f);
 	}
 	race_started = false;
 	race_finished = false;
@@ -748,6 +787,11 @@ bool ModuleGame::CleanUp()
 	if (IsMusicReady(engine)) UnloadMusicStream(engine);
 	if (IsMusicReady(ambience)) UnloadMusicStream(ambience);
 	if (IsMusicReady(tire)) UnloadMusicStream(tire);
+	for (int i = 0; i < 3; i++)
+	{
+		if (loop_data[i]) UnloadFileData(loop_data[i]);
+		loop_data[i] = NULL;
+	}
 	for (int y = 0; y < 5; y++)
 		for (int x = 0; x < 4; x++)
 			if (IsTextureReady(block_track[y][x])) UnloadTexture(block_track[y][x]);
@@ -877,7 +921,10 @@ void ModuleGame::DrawHUD()
 	{
 		DrawRectangle(14, SCREEN_HEIGHT - 91, SCREEN_WIDTH - 28, 54, Fade(BLACK, 0.75f));
 		DrawText("DEBUG: Left mouse drag | 1 Circle | 2 Box | 4 Chain | 5 Car | G Ray | Backspace Clear", 25, SCREEN_HEIGHT - 82, 17, YELLOW);
-		DrawText(TextFormat("FPS: %d | Audio engine:%s ambience:%s tires:%s", GetFPS(), IsMusicReady(engine) ? "OK" : "FAIL", IsMusicReady(ambience) ? "OK" : "FAIL", IsMusicReady(tire) ? "OK" : "FAIL"), 25, SCREEN_HEIGHT - 60, 16, WHITE);
+		int fx_ready = IsSoundReady(countdown_fx) + IsSoundReady(go_fx) + IsSoundReady(finish_fx) +
+			IsSoundReady(impact_small) + IsSoundReady(impact_big);
+		DrawText(TextFormat("Audio V4 | engine:%s ambience:%s tires:%s | FX:%d/5", IsMusicReady(engine) ? "OK" : "FAIL",
+			IsMusicReady(ambience) ? "OK" : "FAIL", IsMusicReady(tire) ? "OK" : "FAIL", fx_ready), 25, SCREEN_HEIGHT - 60, 16, WHITE);
 	}
 
 	if (!race_started)

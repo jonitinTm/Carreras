@@ -199,7 +199,9 @@
     <ClCompile Include="Source/ModulePhysics.cpp" />
     <ClCompile Include="Source/ModuleRender.cpp" />
     <ClCompile Include="Source/ModuleWindow.cpp" />
-    <ClCompile Include="Source\ModuleGame.cpp" />
+    <ClCompile Include="Source\ModuleGame.cpp">
+      <UseFullPaths>true</UseFullPaths>
+    </ClCompile>
     <ClCompile Include="Source\Timer.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -216,4 +218,10 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopyRaceAudio" AfterTargets="Build">
+    <ItemGroup>
+      <RaceAudioFiles Include="$(ProjectDir)Assets\LocalAudio\*.wav" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RaceAudioFiles)" DestinationFolder="$(TargetDir)Assets\LocalAudio" SkipUnchangedFiles="true" Condition="'@(RaceAudioFiles)' != ''" />
+  </Target>
 </Project>
