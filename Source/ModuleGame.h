@@ -63,6 +63,8 @@ private:
 	Sound impact_big = {};
 	Music engine = {};
 	Music ambience = {};
+	Music tire = {};
+	float tire_volume = 0.0f;
 	int countdown_number = 0;
 	float impact_cooldown = 0.0f;
 	float pending_impact = 0.0f;
