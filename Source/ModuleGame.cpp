@@ -434,12 +434,15 @@ static unsigned char* LoadRaceFile(const char* name, int& size)
 		std::string folder = folders[i];
 		for (int j = 0; j < 6; j++)
 		{
-			std::string path = folder + "/" + relative;
-			if (FileExists(path.c_str()))
+			std::string paths[] = { folder + "/Game/" + relative, folder + "/" + relative };
+			for (const std::string& path : paths)
 			{
-				unsigned char* data = LoadFileData(path.c_str(), &size);
-				if (data && size > 0) return data;
-				if (data) UnloadFileData(data);
+				if (FileExists(path.c_str()))
+				{
+					unsigned char* data = LoadFileData(path.c_str(), &size);
+					if (data && size > 0) return data;
+					if (data) UnloadFileData(data);
+				}
 			}
 			folder += "/..";
 		}
