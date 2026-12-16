@@ -607,7 +607,7 @@ void ModuleGame::UpdateCamera(float dt, bool reset)
 	Vector2 pos = CarPosition(player->body);
 	float angle = rotate_camera ? -player->body->GetRotation() * RAD2DEG : 0.0f;
 	cam.offset = {SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT * (rotate_camera ? 0.63f : 0.5f)};
-	cam.zoom =3.75f;
+	cam.zoom =2.25f;
 	if (reset)
 	{
 		cam.target = pos;
