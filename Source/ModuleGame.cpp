@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <string>
 
 
 //El circuito y las paredes usan la misma escala
@@ -416,26 +417,49 @@ bool ModuleGame::Start()
 	return true;
 }
 
-static Sound LoadRaceSound(const char* path, float volume)
+//Look in the project folder even when the exe is in a build folder
+static std::string RaceAudioPath(const char* name)
 {
-	Sound sound = {};
-	if (FileExists(path)) sound = LoadSound(path);
-	if (IsSoundReady(sound)) SetSoundVolume(sound, volume);
-	return sound;
+    std::string relative = std::string("Assets/LocalAudio/") + name;
+    if (FileExists(relative.c_str())) return relative;
+    std::string folder = GetApplicationDirectory();
+    for (int i = 0; i < 6; i++) {
+        std::string path = folder + "/" + relative;
+        if (FileExists(path.c_str())) return path;
+        folder += "/..";
+    }
+    TraceLog(LOG_WARNING, "Race audio missing: %s", relative.c_str());
+    return relative;
+}
+
+static Sound LoadRaceSound(const char* name, float volume)
+{
+    std::string path = RaceAudioPath(name);
+    Sound sound = LoadSound(path.c_str());
+    if (IsSoundReady(sound)) SetSoundVolume(sound, volume);
+    else TraceLog(LOG_WARNING, "Cannot load sound: %s", path.c_str());
+    return sound;
+}
+
+static Music LoadRaceLoop(const char* name)
+{
+    std::string path = RaceAudioPath(name);
+    Music music = LoadMusicStream(path.c_str());
+    music.looping = true;
+    if (!IsMusicReady(music)) TraceLog(LOG_WARNING, "Cannot load loop: %s", path.c_str());
+    return music;
 }
 
 void ModuleGame::LoadRaceAudio()
 {
-	countdown_fx = LoadRaceSound("Assets/LocalAudio/countdown.wav", 0.65f);
-	go_fx = LoadRaceSound("Assets/LocalAudio/go.wav", 0.7f);
-	finish_fx = LoadRaceSound("Assets/LocalAudio/finish.wav", 0.65f);
-	impact_small = LoadRaceSound("Assets/LocalAudio/impact_small.wav", 0.55f);
-	impact_big = LoadRaceSound("Assets/LocalAudio/impact_big.wav", 0.7f);
-	if (FileExists("Assets/LocalAudio/engine.wav")) engine = LoadMusicStream("Assets/LocalAudio/engine.wav");
-	if (FileExists("Assets/LocalAudio/ambience.wav")) ambience = LoadMusicStream("Assets/LocalAudio/ambience.wav");
-	engine.looping = true;
-	ambience.looping = true;
-	if (IsMusicReady(ambience)) SetMusicVolume(ambience, 0.15f);
+    countdown_fx = LoadRaceSound("countdown.wav", 0.8f);
+    go_fx = LoadRaceSound("go.wav", 0.8f);
+    finish_fx = LoadRaceSound("finish.wav", 0.8f);
+    impact_small = LoadRaceSound("impact_small.wav", 0.65f);
+    impact_big = LoadRaceSound("impact_big.wav", 0.8f);
+    engine = LoadRaceLoop("engine.wav");
+    ambience = LoadRaceLoop("ambience.wav");
+    tire = LoadRaceLoop("tire.wav");
 }
 
 void ModuleGame::StopRaceAudio()
@@ -447,21 +471,42 @@ void ModuleGame::StopRaceAudio()
 	if (IsSoundReady(impact_big)) StopSound(impact_big);
 	if (IsMusicReady(engine)) StopMusicStream(engine);
 	if (IsMusicReady(ambience)) StopMusicStream(ambience);
+	if (IsMusicReady(tire)) StopMusicStream(tire);
 }
 
 void ModuleGame::UpdateRaceAudio(float dt)
 {
-	if (IsMusicReady(ambience)) UpdateMusicStream(ambience);
-	if (IsMusicReady(engine))
-	{
-		float speed = player->body->body->GetLinearVelocity().Length();
-		float pitch = 0.7f + speed * 0.11f;
-		if (player->EstaUsandoNitro()) pitch += 0.18f;
-		engine_pitch += (b2Clamp(pitch, 0.7f, 1.9f) - engine_pitch) * (1.0f - expf(-6.0f * dt));
-		SetMusicPitch(engine, engine_pitch);
-		SetMusicVolume(engine, race_finished ? 0.0f : 0.20f + b2Min(speed * 0.015f, 0.15f));
-		if (!race_finished) UpdateMusicStream(engine);
-	}
+    if (IsMusicReady(ambience)) {
+        if (!IsMusicStreamPlaying(ambience)) PlayMusicStream(ambience);
+        SetMusicVolume(ambience, 0.55f);
+        UpdateMusicStream(ambience);
+    }
+    b2Body* body = player->body->body;
+    b2Vec2 velocity = body->GetLinearVelocity();
+    float speed = velocity.Length();
+    bool accelerate = race_started && !race_finished && (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP));
+    bool brake = IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_LEFT_SHIFT);
+    float smooth = 1.0f - expf(-6.0f * dt);
+    if (IsMusicReady(engine) && !race_finished) {
+        if (!IsMusicStreamPlaying(engine)) PlayMusicStream(engine);
+        float pitch = 0.55f + speed * 0.13f + (accelerate ? 0.25f : 0.0f);
+        if (player->EstaUsandoNitro()) pitch += 0.2f;
+        engine_pitch += (b2Clamp(pitch, 0.55f, 1.9f) - engine_pitch) * smooth;
+        SetMusicPitch(engine, engine_pitch);
+        SetMusicVolume(engine, 0.45f + (accelerate ? 0.25f : 0.0f));
+        UpdateMusicStream(engine);
+    }
+    if (IsMusicReady(tire)) {
+        float sideways = b2Abs(b2Dot(velocity, body->GetWorldVector(b2Vec2(1.0f, 0.0f))));
+        float slip = sideways * 0.5f + b2Abs(body->GetAngularVelocity()) * speed * 0.035f;
+        if (brake) slip += speed * 0.08f;
+        float target = race_started && !race_finished && speed > 0.5f ? b2Clamp(slip, 0.0f, 0.65f) : 0.0f;
+        tire_volume += (target - tire_volume) * smooth;
+        if (!IsMusicStreamPlaying(tire)) PlayMusicStream(tire);
+        SetMusicVolume(tire, tire_volume);
+        SetMusicPitch(tire, 0.8f + b2Min(speed * 0.06f, 0.5f));
+        UpdateMusicStream(tire);
+    }
 }
 
 //La fuerza del choque depende del impulso de Box2D
@@ -503,6 +548,7 @@ void ModuleGame::ResetRace()
 	impact_cooldown = 0.0f;
 	pending_impact = 0.0f;
 	engine_pitch = 0.8f;
+	tire_volume = 0.0f;
 	if (state == PLAYING)
 	{
 		if (IsMusicReady(engine)) PlayMusicStream(engine);
@@ -701,6 +747,7 @@ bool ModuleGame::CleanUp()
 	if (IsSoundReady(impact_big)) UnloadSound(impact_big);
 	if (IsMusicReady(engine)) UnloadMusicStream(engine);
 	if (IsMusicReady(ambience)) UnloadMusicStream(ambience);
+	if (IsMusicReady(tire)) UnloadMusicStream(tire);
 	for (int y = 0; y < 5; y++)
 		for (int x = 0; x < 4; x++)
 			if (IsTextureReady(block_track[y][x])) UnloadTexture(block_track[y][x]);
@@ -830,7 +877,7 @@ void ModuleGame::DrawHUD()
 	{
 		DrawRectangle(14, SCREEN_HEIGHT - 91, SCREEN_WIDTH - 28, 54, Fade(BLACK, 0.75f));
 		DrawText("DEBUG: Left mouse drag | 1 Circle | 2 Box | 4 Chain | 5 Car | G Ray | Backspace Clear", 25, SCREEN_HEIGHT - 82, 17, YELLOW);
-		DrawText(TextFormat("FPS: %d  |  F1 to turn debug off", GetFPS()), 25, SCREEN_HEIGHT - 60, 16, WHITE);
+		DrawText(TextFormat("FPS: %d | Audio engine:%s ambience:%s tires:%s", GetFPS(), IsMusicReady(engine) ? "OK" : "FAIL", IsMusicReady(ambience) ? "OK" : "FAIL", IsMusicReady(tire) ? "OK" : "FAIL"), 25, SCREEN_HEIGHT - 60, 16, WHITE);
 	}
 
 	if (!race_started)
